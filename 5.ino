@@ -146,6 +146,25 @@ void blfStart(Print * display);
 void glfStart(Print * display);
 void ulfStart(Print * display);
 
+// Additional forward declarations
+bool logPrintData();
+void challengeInit();
+void challengeStart();
+void challengeStop();
+bool robotCheckBatteryLevel();
+void vk16k33NtpTime(uint32_t currentMsec);
+void vk16k33DeltaTime(uint32_t milliseconds);
+void robotNtpTimeSave();
+void robotNtpTimeRestore();
+void loopTimesMenu(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
+void listClients(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
+void serverInfo(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
+void ulfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
+void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length);
+bool logInit(const char ** stateTable, uint8_t stopState, const char * const * sensorTable, uint8_t sensorMask);
+void blfStop(R4A_ROBOT_CHALLENGE * object);
+void ulfStop(R4A_ROBOT_CHALLENGE * object);
+
 //****************************************
 // CPU core management
 //****************************************

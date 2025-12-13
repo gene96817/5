@@ -4,11 +4,16 @@
     <option name="pythonIntegrationState" value="YES" />
   </component>
   <component name="ExternalStorageConfigurationManager" enabled="true" />
-  <component name="GHAISettings">{}</component>
+  <component name="GHAISettings"><![CDATA[{}]]></component>
   <component name="MakefileSettings">
     <option name="linkedExternalProjectsSettings">
       <MakefileProjectSettings>
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
+        <option name="modules">
+          <set>
+            <option value="$PROJECT_DIR$" />
+          </set>
+        </option>
         <option name="version" value="2" />
       </MakefileProjectSettings>
     </option>

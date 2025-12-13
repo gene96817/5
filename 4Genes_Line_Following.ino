@@ -151,14 +151,7 @@ Serial.printf("RunTime %d, Positions3-136 PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT
                 glfRunTime, PT1, PT2, PT3, PT4, PT5, PT6);
   return true; // Halting condition met
 }
-/********** test halting condition
-  if (PT1 == 0 && PT2 == 2 && PT3 == 2 && PT4 == 2 && PT5 == 2 && PT6 == 2) {
-    Serial.println("Halting state detected: PT1=0, PT2=2, PT3=2, PT4=2, PT5=2, PT6=2.");
-Serial.printf("RunTime %d, Positions PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                glfRunTime, PT1, PT2, PT3, PT4, PT5, PT6);
-  return true; // Halting condition met
-}
-end of test *********/
+
 /**************
  if (PT1 == 0 && PT2 == 0 && PT3 == 0  ) {
     traceLog("Off-the-rails state detected.");
@@ -167,6 +160,7 @@ end of test *********/
    return true; // Halting condition met
 }
 ****************/
+
    // print trace if there are at least three consecutive 7 readings
   if (PT1 == 7 && PT2 == 7 && PT3 == 7) {
     Serial.println("Possible false Halting state detected");

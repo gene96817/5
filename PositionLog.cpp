@@ -95,7 +95,7 @@ void PositionLog::printDebugEntries(Print& output, size_t n) {
 void processPositionLogging(uint32_t positions_to_print, bool force) {
     static int last_printed_counter = -1;
     if (force || (position_counter % positions_to_print == 0 && position_counter != last_printed_counter)) {
-        Serial.printf("\nTime %lu ms:\n", glfRunTime);
+        Serial.printf("\nTime %lu ms: ", glfRunTime);
         positionLog.printDebugEntries(Serial, positions_to_print);
         last_printed_counter = position_counter;
     }

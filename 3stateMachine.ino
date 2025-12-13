@@ -178,8 +178,6 @@ void processState(int PT1, int PT2) {
         break;
     }
       stateIndex = Latched0StateIndex;
-  }
-
   } else {   //clear the Latcched0StateIndex
     Latched0StateIndex = stateIndex;
   }
