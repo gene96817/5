@@ -1,5 +1,5 @@
 //This file contains code to read the three IR sensors and
-// saves the latest six readings in a circular buffer.
+// saves the latest readings in a circular buffer.
 
 // The two latest states are used to determine direction of travel.
 // The last 3 to 6 states are used to determine if the robot encounters the stoping condition.
@@ -11,7 +11,7 @@ static constexpr int NUM_HISTORY = 6;   // Number of historical states to track 
 static constexpr int NUM_READINGS = 5;  // Depth of history (last 5 readings for each state)
                                         // NUM_READINGS is to help with debugging.
                                         // Eventually this will be eliminated.
-void showHistory();
+void showHistory();   //  this does nothing
 void pushHistory(int value);
 int seeTrack();
 
@@ -32,31 +32,16 @@ void getLineSensors() {
   // Read the line sensors
   pcf8574.read(&lineSensors);
 
-  //  old code, bits in reverse order
-  // lineSensors &= 7;
-  //    Serial.printf("Sensors: %d %d %d %d\n",
-  //           lineSensors,
-  //           (lineSensors & 4) ? 1 : 0,
-  //          (lineSensors & 1) ? 1 : 0);
-  //
-
-
   lineSensors &= 7;  // Keep only the lowest 3 bits
 
   // Lookup table for 3-bit reversal
   const uint8_t reverse_lookup[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
   lineSensors = reverse_lookup[lineSensors];
 
-/********************
-  Serial.printf("Sensors: %d %d %d %d\n",
-   if (g_trace) {                lineSensors,
-                (lineSensors & 4) ? 1 : 0,
-                (lineSensors & 2) ? 1 : 0,
-                (lineSensors & 1) ? 1 : 0);};
-*********************/
 
   // Multi-state history array: rows for each PT state, columns for history depth
   PT0 = lineSensors;
+    position_counter++;  // Increment position counter
 
 
   // Save PT1 and PT2 when PT0 is 7 and PT1 is not 7
@@ -71,20 +56,22 @@ void getLineSensors() {
   }
 
   // Set Latched0 when PT0 is 0 and PT1 is not 0
+    // line disappeared from view
   if (PT0 == 0 && PT1 != 0) {
     Latched0 = true;
     Serial.printf("@ Index %d Latched0 set with Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
   }
 
   // Clear Latched0 when PT0 is not 0 and PT1 is 0
+    // Line came back into view
   if (PT0 != 0 && PT1 == 0) {
     Latched0 = false;
     Serial.printf("@ Index %d Latched0 cleared by PT0 = %d\r\n", position_counter, PT0);
   }
 
 
-// write into ring buffer
-positionLog.push(PT0);
+// Log position data using Log.ino system
+glfLogPositionData(esp_timer_get_time(), PT0, position_counter);
 // test trace message
     if (debugPrint && dbgJust)
         debugPrint->printf("Just read Position %d: PT0=%d\r\n", position_counter, PT0);

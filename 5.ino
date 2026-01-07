@@ -161,6 +161,7 @@ void listClients(const R4A_MENU_ENTRY * menuEntry, const char * command, Print *
 void serverInfo(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void ulfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length);
+void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter);
 bool logInit(const char ** stateTable, uint8_t stopState, const char * const * sensorTable, uint8_t sensorMask);
 void blfStop(R4A_ROBOT_CHALLENGE * object);
 void ulfStop(R4A_ROBOT_CHALLENGE * object);
@@ -203,7 +204,16 @@ Print * debugPrint;
 // Logging
 //****************************************
 
+typedef struct _POSITION_LOG_ENTRY {
+    int _position;
+    int _count;
+} POSITION_LOG_ENTRY;
+
+const size_t logBufferSize = 8192;
+
 uint8_t * logBuffer;    // Buffer for logging
+volatile uint8_t * logBufHead;  // Log entry insertion location
+volatile uint8_t * logBufTail;  // Log entry removal location
 uint32_t logStartUsec;  // Start time in microseconds
 
 uint8_t lineSensors;    // Last value of the line sensors

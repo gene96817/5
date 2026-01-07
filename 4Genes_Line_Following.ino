@@ -73,6 +73,41 @@ This sketch is modified code from 01_Basic_Line_Following.ino which is modeled a
 #include "4GenesLineFollowing.h"
 #include "PositionLog.h"
 
+//****************************************
+// Sensor logging constants and types
+//****************************************
+
+const size_t sensorLogBufferSize = 8192;
+
+enum SENSOR_LOG_TYPE
+{
+    SENSOR_LOG_TYPE_READING = 0,
+};
+
+typedef struct _SENSOR_LOG_ENTRY
+{
+    uint8_t _logType;
+    uint8_t _pow2Length;
+    uint32_t _readingCount;
+    uint8_t _sensorValue;
+    uint32_t _microSec;
+} SENSOR_LOG_ENTRY;
+
+typedef bool (*SENSOR_LOG_PRINT_ROUTINE)(SENSOR_LOG_ENTRY * logEntry, SENSOR_LOG_ENTRY * logNext);
+
+// Forward declarations for sensor logging
+bool sensorLogPrint(SENSOR_LOG_ENTRY * logEntry, SENSOR_LOG_ENTRY * logNext);
+
+const SENSOR_LOG_PRINT_ROUTINE sensorLogPrintRoutine[] =
+{
+    sensorLogPrint,
+};
+
+// Sensor log buffer variables
+uint8_t * sensorLogBuffer = nullptr;
+volatile uint8_t * sensorLogBufHead = nullptr;
+volatile uint8_t * sensorLogBufTail = nullptr;
+uint32_t sensorReadingCount = 0;
 
 // Function declarations
 void glfChallenge(R4A_ROBOT_CHALLENGE* object);
@@ -111,14 +146,6 @@ int glfTimeCount = 0;   //Record the number of non-blocking times
 int glfTimeFlag = 0;    //Record the blink time
 int lastStripTime = 0; // Last time the strip was updated
 
-/****************** code using these already commented out
-static bool inchworm = false;      // inchworm = false  ... motors are braked
-                                  //          = true    ... motors are running
-static uint32_t inchrun = 20;      // time duration for the motors to run (i.e. creep)
-// static uint32_t inchpause = 2;   // time interval for the motors to pause (i.e. stop)
-static uint32_t inchtimeend = 0;   // time for the next toggle between run and pause
-*************************/
-
 
 
 
@@ -128,172 +155,177 @@ static uint32_t inchtimeend = 0;   // time for the next toggle between run and p
 // routine then must return.  The robot layer will call this routine
 // multiple times during the robot operation.
 
-// The low level Expressif Wi-Fi layer soft Access Point (AP)
-// default config will generate a "ERROR: AP password must be >= 8 characters"
-// The message can be suppressed with the setting "nvm/z WiFiApPass"
-// wifi
-
-// what result should process() return;
-// what is the halting condition
-
-	// check for halting condition
-//  was halted on three consecutive readings of 7,7,7
-//  haltingcondition(int PT1, int PT2, int PT3) {
-//  now add seven halt readings to stop the robot
-
-// changed haltingcondition to 0-7-7-7-7-7
-    bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6) {
+bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6) {
   if (PT1 == 0 && PT2 == 7 && PT3 == 7 && PT4 == 7 && PT5 == 2 && PT6 == 7) {
     Serial.println("Halting state detected: PT1=7, PT2=7, PT3=7, PT4=7, PT5=7, PT6=7.");
- //   Serial.printf("Positions4-145 PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
- //               PT1, PT2, PT3, PT4, PT5, PT6);
-Serial.printf("RunTime %d, Positions3-136 PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                glfRunTime, PT1, PT2, PT3, PT4, PT5, PT6);
-  return true; // Halting condition met
-}
+    Serial.printf("RunTime %d, Positions PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
+                  glfRunTime, PT1, PT2, PT3, PT4, PT5, PT6);
+    return true;
+  }
 
-/**************
- if (PT1 == 0 && PT2 == 0 && PT3 == 0  ) {
-    traceLog("Off-the-rails state detected.");
-    Serial.printf("Positions4-152 PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                PT1, PT2, PT3, PT4, PT5, PT6);
-   return true; // Halting condition met
-}
-****************/
-
-   // print trace if there are at least three consecutive 7 readings
+  // print trace if there are at least three consecutive 7 readings
   if (PT1 == 7 && PT2 == 7 && PT3 == 7) {
     Serial.println("Possible false Halting state detected");
- /*****
-   Serial.printf("Positions4-161 PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                PT1, PT2, PT3, PT4, PT5, PT6);
-*****/
-}
+  }
   return false; // No halting condition met
   }
 
 
 
-   void glfChallenge(R4A_ROBOT_CHALLENGE* object)
-   {
+void glfChallenge(R4A_ROBOT_CHALLENGE* object)
+{
     uint32_t currentMsec = millis();
-    glfRunTime = currentMsec -glfStartTime;  // Update the global runtime
+    glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
-    // Serial.printf("%ld; %s\r\n", currentMsec, inchworm ? "r" : "p"  );
-
-/*********************************   replace this code with minmal pause state
-
-if (inchworm == false) {           // if inchworm is false, check if inchpause has expired
-      if (currentMsec > inchtimeend) {  // AND if inchtimeend is passed,
-            inchworm = true;           // then set inchworm to true (run) (change state)
-            inchtimeend = currentMsec + inchrun; // set next end time for motor run
-                                    // fall through to run motors
-    if (g_trace) {   Serial.printf("***** GlfChallenge called.\r\n");}
-
-
-    // this section is to slow down the loop to allow the motors to run
-    // and the robot to creep along the track
-
-   if (g_trace) { Serial.printf("***** Inchworm States: Time: %lu, inchworm: %d, inchtimeend: %lu, inchrun: %lu, inchpause: %lu\r\n",
-                currentMsec, inchworm, inchtimeend, inchrun, inchpause);}
-   if (g_trace) {Serial.printf("***** Inchworm States: Time: %lu, inchworm: %d, inchtimeend: %lu\r\n",
-                currentMsec, inchworm, inchtimeend);}
-    } else {                       // if inchpause has not expired,
-            return;                    // pause not expired, stay in pause state
-        }
-    } else {                          // inchworm == true, motors are running
-        if (currentMsec < inchtimeend) { // check if run time has not expired
-            return;                   // if run time not expired, return   // if not expired, stay in run state
-        } else {                      // run time expired, change to pause state
-            inchworm = false;         // set inchworm to false (pause)
-            inchtimeend = currentMsec + inchpause; // calculate pause end time
-            robotMotorSetSpeeds(0, 0); // stop the motors
-            return;
-        }
-    }
-************************************/
-
-/**********************************
-ELIMINATE INCHWORM STATES
-if (inchworm == false) {           // this is in the pause state
-            inchworm = true;           // then set inchworm to true (run) (change state)
-            inchtimeend = currentMsec + inchrun; // set next end time for motor run
-                                    // fall through to run motors
-    if (g_trace) { Serial.printf("***** GlfChallenge called.\r\n");}
-
-
-   if (g_trace) { Serial.printf("***** Inchworm States: Time: %lu, inchworm: %d, inchtimeend: %lu, inchrun: %lu, inchpause: %lu\r\n",
-               currentMsec, inchworm, inchtimeend, inchrun, inchpause);}
- if (g_trace) { Serial.printf("***** Inchworm States: Time: %lu, inchworm: %d, inchtimeend: %lu\r\n",
-               currentMsec, inchworm, inchtimeend);}
-
-
-    } else {                          // inchworm is in the run state
-        if (currentMsec < inchtimeend) { // check if run time has not expired
-            return;                   // if run time not expired, return   // if not expired, stay in run state
-        } else {                      // run time expired, change to pause state
-            inchworm = false;         // set inchworm to false (pause)
-            robotMotorSetSpeeds(0, 0); // stop the motors
-            return;
-        }
-    }
-END OR INCHWORM STATES
-**********************************/
-
-if ((currentMsec - lastStripTime) > 5) { // check if current time is not more than
-        Serial.printf("**** WARNING TOOK TOO LONG TO START THIS STRIP ***** \r\n");                   // if run time not expired, return   // if not expired, stay in run state
-        } else {
-         // fall through to update motor settings
+    if ((currentMsec - lastStripTime) > 5) {
+        Serial.printf("**** WARNING TOOK TOO LONG TO START THIS STRIP ***** \r\n");
     }
 
 
     // Read the line sensors
     seeTrack();
-    //position_counter = number of times the sensor was read (incremented in positionLog.push)
 
-// Process position logging with specified number of positions to print
-    processPositionLogging(positions_to_print);
-
-    // if (g_trace) {Serial.printf("seeTrack returned\r\n");}
+    // Process position logging with a specified number of positions to print
+    //  ########
+    positionLogBufferData(positions_to_print);
 
     // Update the position history
+    // this is broken
     pushHistory(PT0);
 
-    // check for halting condition
-    // PT1, PT2, PT3 are the last three readings of the sensors
-
-
-if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
-    if (g_trace) {Serial.printf("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
-        PT1, PT2, PT3, PT4, PT5, PT6);}
-//  display most recent positions before halting, set true to force printing if not modulo x.
-processPositionLogging(20, true);
-
-
-	r4aRobotStop(&robot,millis()); // Stop the robot if halting condition is met
-	return; // Exit the challenge routine
+    // Check for halting condition
+    if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
+        if (g_trace) {
+            Serial.printf("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
+                PT1, PT2, PT3, PT4, PT5, PT6);
+        }
+        r4aRobotStop(&robot, millis());
+        return;
     }
-    // showHistory(); // Debugging output of the history
 
     // Calculate the state index and get the action
     int stateIndex = PT2 * NUM_PT1_STATES + PT1;
-    // if (g_trace) { Serial.printf("***** Current stateIndex: %d\r\n", stateIndex);}
-    // Get the action from the state table
     const StateAction* action = &g_stateTable[stateIndex];
 
-    //Update the robot direction
+    // Update the robot direction
     executeAction(action);
-	lastStripTime = millis(); // Update the last strip time
-								// expect next update to be within 5 milliseconds
-    /*****
-            if (g_trace) { Serial.printf("***** Current sensors see PT1-PT2: %d-%d Speed: %d, Direction: %d, Trace: %s\r\n",
-            PT1, PT2, action->speed, action->direction, action->comment);}
-*****/
-     return; // Return to the robot layer, which will call this routine again
+    lastStripTime = millis();
+
+    return;
 }
 
 //*********************************************************************
 // Entry point for the application
+
+//*********************************************************************
+// Initialize the sensor log buffer
+bool sensorLogInit()
+{
+    SENSOR_LOG_ENTRY * logEntry;
+
+    // Attempt to allocate the sensor log buffer
+    if (sensorLogBuffer == nullptr)
+        sensorLogBuffer = (uint8_t *)malloc(sensorLogBufferSize);
+
+    if (sensorLogBuffer)
+    {
+        sensorReadingCount = 0;
+        sensorLogBufTail = sensorLogBuffer;
+        sensorLogBufHead = sensorLogBuffer;
+        logEntry = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
+        memset(logEntry, 0, sizeof(*logEntry));
+        return true;
+    }
+    return false;
+}
+
+//*********************************************************************
+// Log sensor reading data
+void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
+{
+    SENSOR_LOG_ENTRY * logEntry;
+    SENSOR_LOG_ENTRY * logNext;
+    uint8_t pow2Length = 5; // 2^5 = 32 bytes (enough for SENSOR_LOG_ENTRY)
+
+    // Verify that logging is running
+    if ((sensorLogBuffer == nullptr)   // No buffer
+        || (sensorLogBufHead == nullptr)) // No head
+        return;
+
+    // Determine the next buffer location
+    logEntry = (SENSOR_LOG_ENTRY *)sensorLogBufHead;
+    if (pow2Length)
+        logNext = (SENSOR_LOG_ENTRY *)((uint8_t *)logEntry + (1 << pow2Length));
+    else
+        logNext = logEntry;
+    if (logNext >= (SENSOR_LOG_ENTRY *)&sensorLogBuffer[sensorLogBufferSize])
+        logNext = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
+
+    // Verify that there is space in the buffer
+    if (logNext == (SENSOR_LOG_ENTRY *)sensorLogBufTail)  // Buffer full
+    {
+        Serial.printf("ERROR: Sensor log buffer full, read count: %lu!\r\n", readCount);
+        return;
+    }
+
+    // Add an entry to the log buffer
+    logEntry->_logType = SENSOR_LOG_TYPE_READING;
+    logEntry->_pow2Length = pow2Length;
+    logEntry->_readingCount = sensorReadingCount++;
+    logEntry->_sensorValue = sensorValue;
+    logEntry->_microSec = readCount;
+
+    // Insert this entry into the log buffer
+    sensorLogBufHead = (uint8_t *)logNext;
+}
+
+//*********************************************************************
+// Print the sensor log entry
+bool sensorLogPrint(SENSOR_LOG_ENTRY * logEntry, SENSOR_LOG_ENTRY * logNext)
+{
+    Serial.printf("Reading: %lu, Count: %lu, Sensor: %d\r\n",
+                  logEntry->_readingCount,
+                  logEntry->_microSec,
+                  logEntry->_sensorValue);
+
+    // Remove this entry from the log buffer
+    sensorLogBufTail = (uint8_t *)logNext;
+
+    // Successfully output the data
+    return true;
+}
+
+//*********************************************************************
+// Print sensor log data
+bool sensorLogPrintData()
+{
+    SENSOR_LOG_ENTRY * logEntry;
+    SENSOR_LOG_ENTRY * logNext;
+
+    // Verify that logging is enabled
+    if ((sensorLogBuffer == nullptr)       // No buffer
+        || (sensorLogBufHead == nullptr)   // No head
+        || (sensorLogBufTail == nullptr))  // No tail
+    {
+        return false;
+    }
+
+    // Determine if the buffer is empty
+    if (sensorLogBufHead == sensorLogBufTail)   // Empty list
+        return false;
+
+    // Compute the location of the next log entry
+    logEntry = (SENSOR_LOG_ENTRY *)sensorLogBufTail;
+    if (logEntry->_pow2Length)
+        logNext = (SENSOR_LOG_ENTRY *)((uint8_t *)logEntry + (1 << logEntry->_pow2Length));
+    else
+        logNext = logEntry;
+    if (logNext >= (SENSOR_LOG_ENTRY *)&sensorLogBuffer[sensorLogBufferSize])
+        logNext = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
+
+    // Print the log entry
+    return sensorLogPrintRoutine[logEntry->_logType](logEntry, logNext);
+}
 
 //*********************************************************************
 // The robotStart calls this routine before switching to the initial
@@ -301,6 +333,19 @@ processPositionLogging(20, true);
 void glfInit(R4A_ROBOT_CHALLENGE * object)
 {
     challengeInit();
+
+    // Attempt to allocate the log buffer
+    if (positionLogInit() == false)
+    {
+        Serial.printf("ERROR: Failed to allocate log buffer!\r\n");
+        return;
+    }
+
+    // Initialize sensor logging
+    if (!sensorLogInit())
+    {
+        Serial.printf("WARNING: Failed to allocate sensor log buffer!\r\n");
+    }
 }
 
 //*********************************************************************
@@ -313,9 +358,8 @@ void glfStart(Print * display)
         glfInit,
         glfStart,
         glfStop,
-        "Gene's Line Following",            // _name
-   //     R4A_CHALLENGE_SEC_LINE_FOLLOWING,   // _duration
-		600      // allow 10 minutes for the challenge
+        "Gene's Line Following",
+        600      // allow 10 minutes for the challenge
     };
     float voltage;
 
@@ -342,7 +386,7 @@ void glfStart(Print * display)
         // Start the robot challenge if the robot is not active
         r4aRobotStart(&robot,
                       &basicLineFollowing,
-                      R4A_CHALLENGE_SEC_START_DELAY, // Start delay in seconds
+                      R4A_CHALLENGE_SEC_START_DELAY,
                       display);
 }
 
@@ -352,9 +396,8 @@ void glfStart(Print * display)
 void glfStart(R4A_ROBOT_CHALLENGE * object)
 {
     challengeStart();
-    positionLog.reset(); // Reset the position log
-	lastStripTime = millis(); // Initialize the last strip time
-
+    positionLog.reset();
+    lastStripTime = millis();
 }
 
 //*********************************************************************

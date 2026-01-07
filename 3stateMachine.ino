@@ -33,18 +33,18 @@ static String g_comment = "No action taken";
 static const StateAction g_stateTable[NUM_STATES] = {
 
   // PT2=0: Actions for PT1=0 to PT1=7
-  { 8, 180, "Lost the track" },                   // PT1=0  Need a find track action
-  { 10, 120, "Recenter forward motion" },          // PT1=1
-  { 10, 0, "Stay on track" },                     // PT1=2
+  { 14, 0, "Lost the track, watch for the line" },    // PT1=0  Need a find track action
+  { 10, 120, "Recenter, too far right" },          // PT1=1
+  { 10, 0, "Stay on track, found track again" },      // PT1=2
   { 10, 160, "Missed right turn" },                // PT1=3
-  { 12, -120, "Recenter with left drift" },        // PT1=4
+  { 10, -120, "Recenter, too far left" },        // PT1=4
   { 12, 30, "Re-centering from a fork" },         // PT1=5
   { 10, -160, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=1: Actions for PT1=0 to PT1=7
-  { 8, 180, "Lost track, turn right" },          // PT1=0
-  { 10, 120, "Recenter forward motion" },          // PT1=1
+  { 10, 40, "Lost track, drift right" },          // PT1=0
+  { 10, 120, "Recenter, too far right" },          // PT1=1
   { 10,  0, "Steady, stay centered" },            // PT1=2
   { 16, 160, "Missed right turn" },                // PT1=3
   { 12, -90, "Recenter with left drift" },        // PT1=4
@@ -53,7 +53,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 6, 170, "Halting condition?" },                 // PT1=7
 
   // PT2=2: Actions for PT1=0 to PT1=7
-  { 8, 45, "Lost track, find line" },             // PT1=0
+  { 14, 0, "Lost track, watch of the line" },      // PT1=0
   { 8, 90, "Recenter forward motion" },           // PT1=1
   { 14, 0, "Now centered"  },                      // PT1=2
   { 10, 160, "Missed right turn" },                // PT1=3
@@ -73,7 +73,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=4: Actions for PT1=0 to PT1=7
-  { 8, 180, "Lost track more left" },        // PT1=0
+  { 10, 40, "Lost track more left" },        // PT1=0
   { 12, 90, "Recenter forward motion" },         // PT1=1
   { 10, 0, "Now centered" },                   // PT1=2
   { 10, 160, "Missed right turn" },               // PT1=3
