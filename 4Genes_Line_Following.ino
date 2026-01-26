@@ -185,9 +185,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     // Read the line sensors
     seeTrack();
 
-    // Process position logging with a specified number of positions to print
-    //  ########
-    positionLogBufferData(positions_to_print);
+    // Position logging happens automatically in seeTrack() via glfLogPositionData()
 
     // Update the position history
     // this is broken
@@ -334,12 +332,7 @@ void glfInit(R4A_ROBOT_CHALLENGE * object)
 {
     challengeInit();
 
-    // Attempt to allocate the log buffer
-    if (positionLogInit() == false)
-    {
-        Serial.printf("ERROR: Failed to allocate log buffer!\r\n");
-        return;
-    }
+    // Log buffer is already initialized by Log.ino system
 
     // Initialize sensor logging
     if (!sensorLogInit())

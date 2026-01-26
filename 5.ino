@@ -161,7 +161,7 @@ void listClients(const R4A_MENU_ENTRY * menuEntry, const char * command, Print *
 void serverInfo(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void ulfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length);
-void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter);
+void glfLogPositionData(uint8_t PT0, uint32_t posCounter);
 bool logInit(const char ** stateTable, uint8_t stopState, const char * const * sensorTable, uint8_t sensorMask);
 void blfStop(R4A_ROBOT_CHALLENGE * object);
 void ulfStop(R4A_ROBOT_CHALLENGE * object);

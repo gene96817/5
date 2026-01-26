@@ -19,7 +19,7 @@ int seeTrack();
 int PT0 = 0;                                               // Initial lineSensors reading
 int PT1 = 0, PT2 = 0, PT3 = 0, PT4 = 0, PT5 = 0, PT6 = 0;  // External declarations for PT1 to PT5
 
-extern int PW0, PW1;  //  Previous reading for PT1, not used in the current logic
+// extern int PW0, PW1;  //  Previous reading for PT1, not used in the current logic
 extern int position_counter;  // Global position counter from PositionLog
 int oldP1 = 0, oldP2 = 0;  // Store previous PT1 and PT2 values when PT0 is 7 and PT1 is not 7
 bool Latched7 = false;  // Flag to indicate when condition is detected
@@ -44,7 +44,7 @@ void getLineSensors() {
     position_counter++;  // Increment position counter
 
 
-  // Save PT1 and PT2 when PT0 is 7 and PT1 is not 7
+  // Save PT1 and PT2 when PT0 is 7 and PT1 is not 7 ... is this still used?
   if (PT0 == 7 && PT1 != 7) {
     oldP1 = PT1;
     oldP2 = PT2;
@@ -71,7 +71,7 @@ void getLineSensors() {
 
 
 // Log position data using Log.ino system
-glfLogPositionData(esp_timer_get_time(), PT0, position_counter);
+glfLogPositionData(PT0, position_counter);
 // test trace message
     if (debugPrint && dbgJust)
         debugPrint->printf("Just read Position %d: PT0=%d\r\n", position_counter, PT0);

@@ -19,18 +19,9 @@ extern volatile uint8_t * logBufTail;
 extern const size_t logBufferSize;
 extern uint32_t logStartUsec;
 
-// LOG_ENTRY structure from Log.ino
-typedef struct _LOG_ENTRY
-{
-    uint8_t _logType;
-    uint8_t _pow2Length;
-    uint8_t _state;
-    uint8_t _data8;
-    uint32_t _microSec;
-    uint32_t _loopCount;
-    int16_t _leftSpeed;
-    int16_t _rightSpeed;
-} LOG_ENTRY;
+// Forward declaration of LOG_ENTRY structure from Log.ino
+struct _LOG_ENTRY;
+typedef struct _LOG_ENTRY LOG_ENTRY;
 
 // Global instance definition
 PositionLog positionLog;
@@ -50,7 +41,7 @@ size_t PositionLog::size() const {
 
 //*********************************************************************
 // Log the position data (PT0 and position_counter)
-void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter)
+void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
 {
     LOG_ENTRY * logEntry;
     LOG_ENTRY * logNext;
@@ -70,7 +61,7 @@ void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter)
     // Verify that there is space in the buffer
     if (logNext == (LOG_ENTRY *)logBufTail)  // Buffer full
     {
-        Serial.printf("ERROR: Position log buffer full, %d uSec!\r\n", currentUsec);
+        Serial.printf("ERROR: Position log buffer full!\r\n");
         return;
     }
 
@@ -79,7 +70,7 @@ void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter)
     logEntry->_pow2Length = 4;  // sizeof(LOG_ENTRY) = 16 = 2^4
     logEntry->_state = 0;       // Not used for position logging
     logEntry->_data8 = PT0;
-    logEntry->_microSec = currentUsec;
+    logEntry->_microSec = 0;    // Not used for position logging
     logEntry->_loopCount = posCounter;
     logEntry->_leftSpeed = 0;   // Not used for position logging
     logEntry->_rightSpeed = 0;  // Not used for position logging
@@ -89,60 +80,40 @@ void glfLogPositionData(uint32_t currentUsec, uint8_t PT0, uint32_t posCounter)
 }
 
 //*********************************************************************
-// Display the position log entries
+// Display the position log entries (newest to oldest)
 bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
 {
-    uint32_t microseconds;
-    uint32_t seconds;
-    static bool headerPrinted = false;
+    static uint8_t tempBuffer[40];
+    static uint32_t tempLoopCount[40];
+    static int entryCount = 0;
 
-    // Display the header if necessary
-    if (!headerPrinted)
-    {
-        logPrint->printf("\r\n");
-        logPrint->printf("--------------------------------------------------------------------------------\r\n");
-        logPrint->printf("Position Log\r\n");
-        logPrint->printf("--------------------------------------------------------------------------------\r\n");
-        logPrint->printf(" Elapsed Time     Position Counter  PT0\r\n");
-        logPrint->printf("-------------     ----------------  ---\r\n");
-        headerPrinted = true;
-    }
+    // Collect entries into temporary buffer
+    tempBuffer[entryCount] = logEntry->_data8;
+    tempLoopCount[entryCount] = logEntry->_loopCount;
 
-    // Compute the challenge time
-    microseconds = logEntry->_microSec - logStartUsec;
-    seconds = microseconds / (1000 * 1000);
-    microseconds -= seconds * 1000 * 1000;
-
-    // Format and display the log entry
-    logPrint->printf("%6ld.%06ld     %16ld  %3d\r\n",
-                     seconds,
-                     microseconds,
-                     logEntry->_loopCount,
-                     logEntry->_data8);
+    entryCount++;
 
     // Remove this entry from the log buffer
     logBufTail = (uint8_t *)logNext;
 
-    // Successfully output the data
-    return true;
-}
+    // After 40 entries, print in reverse order (newest to oldest)
+    if (entryCount >= 40)
+    {
+        // Print header with the newest sequence number
+        logPrint->printf("Position Trace: %lu ", tempLoopCount[entryCount - 1] + 39);
 
-void PositionLog::push(uint8_t position) {
-    // Store the new entry
-    buffer[writeIndex].sequenceNumber = currentSequence++;
-    buffer[writeIndex].position = position;
+        // Print positions from newest to oldest (reverse order)
+        for (int i = entryCount - 1; i >= 0; i--)
+        {
+            logPrint->printf(" %d", tempBuffer[i]);
+        }
 
-    // Move write pointer
-    writeIndex = (writeIndex + 1) % BUFFER_SIZE;
-
-    // If buffer is full, move read pointer to maintain FIFO behavior
-    if (writeIndex == readIndex) {
-        readIndex = (readIndex + 1) % BUFFER_SIZE;
-        isFull = true;
+        logPrint->printf("\r\n");
+        entryCount = 0;
     }
 
-    // Increment position counter; this is the position for the next reading
-    position_counter++;
+    // Successfully output the data
+    return true;
 }
 
 // get index for entry N positions from the head (most recent)
@@ -169,9 +140,9 @@ size_t PositionLog::getRecentEntries(PositionLogEntry* entries, size_t n) {
     return count;
 }
 
-void PositionLog::printDebugEntries(Print * output, size_t n) {
+void PositionLog::printDebugEntries(Print & output, size_t n) {
     if (isEmpty() || n == 0) {
-        output->println("Buffer is empty or zero entries requested");
+        output.println("Buffer is empty or zero entries requested");
         return;
         }
 
@@ -179,13 +150,13 @@ void PositionLog::printDebugEntries(Print * output, size_t n) {
     size_t count = getRecentEntries(entries, n);
 
     // Print most recent sequence number
-    output->printf("Position Log  %lu  ", entries[0].sequenceNumber);
+    output.printf("Position Log  %lu  ", entries[0].sequenceNumber);
 
     // Print position values (newest to oldest)
     for (size_t i = 0; i < count; i++) {
-        output->printf("%d ", entries[i].position);
+        output.printf("%d ", entries[i].position);
     }
-    output->println();
+    output.println();
 
     delete[] entries;
 }
