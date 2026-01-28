@@ -68,8 +68,6 @@ void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
         || (logBufHead == nullptr)) // No head
         return;
 
-    Serial.printf("glfLogPositionData called\r\n");
-
     // Determine the next buffer location
     logEntry = (LOG_ENTRY *)logBufHead;
     logNext = (LOG_ENTRY *)((uint8_t *)logEntry + sizeof(LOG_ENTRY));
@@ -128,6 +126,8 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
 
         logPrint->printf("\r\n");
         entryCount = 0;
+        // return false here to allow exit after a line of trace log XXXX
+        return false;
     }
 
     // Successfully output the data

@@ -669,6 +669,9 @@ void loopCore0()
 
         // Output the debug log data
         while (glfPositionlogPrintEntry());
+// need to receive false to pass this section allow other code to run.
+
+
 
         // Update the web server
         log_d("r4aWebServerUpdate");
