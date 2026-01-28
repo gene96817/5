@@ -668,7 +668,7 @@ void loopCore0()
         telnet.update(telnetEnable, r4aWifiStationOnline);
 
         // Output the debug log data
-        while (logPrintData());
+        while (glfPositionlogPrintEntry());
 
         // Update the web server
         log_d("r4aWebServerUpdate");

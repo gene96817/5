@@ -52,6 +52,8 @@ void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
         || (logBufHead == nullptr)) // No head
         return;
 
+    Serial.printf("glfLogPositionData called\r\n");
+
     // Determine the next buffer location
     logEntry = (LOG_ENTRY *)logBufHead;
     logNext = (LOG_ENTRY *)((uint8_t *)logEntry + sizeof(LOG_ENTRY));
@@ -87,6 +89,8 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
     static uint32_t tempLoopCount[40];
     static int entryCount = 0;
 
+        Serial.printf("glfLogPositionPrint called\r\n");
+
     // Collect entries into temporary buffer
     tempBuffer[entryCount] = logEntry->_data8;
     tempLoopCount[entryCount] = logEntry->_loopCount;
@@ -114,6 +118,39 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
 
     // Successfully output the data
     return true;
+}
+
+bool glfPositionlogPrintEntry()
+{
+    LOG_ENTRY * logEntry;
+    LOG_ENTRY * logNext;
+
+    // Verify that logging is enabled
+    if ((logPrint == nullptr)           // No output device
+        || (logBuffer == nullptr)       // No buffer
+        || (logBufHead == nullptr)      // No head
+        || (logBufTail == nullptr))     // No tail
+    {
+        return false;
+    }
+
+               Serial.printf("glfPositionlogPrintEntry called\r\n");
+
+    // Determine if the buffer is empty
+    if (logBufHead == logBufTail)   // Empty list
+        return false;
+
+    // Compute the location of the next log entry
+    logEntry = (LOG_ENTRY *)logBufTail;
+    if (logEntry->_pow2Length)
+        logNext = (LOG_ENTRY *)((uint8_t *)logEntry + (1 << logEntry->_pow2Length));
+    else
+        logNext = logEntry;
+    if (logNext >= (LOG_ENTRY *)&logBuffer[logBufferSize])
+        logNext = (LOG_ENTRY *)logBuffer;
+
+    // Print the log entry
+    return glfLogPositionPrint(logEntry, logNext);
 }
 
 // get index for entry N positions from the head (most recent)
