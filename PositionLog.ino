@@ -36,8 +36,24 @@ size_t PositionLog::size() const {
     return (writeIndex >= readIndex) ? writeIndex - readIndex : BUFFER_SIZE - (readIndex - writeIndex);
 }
 
-// Note: Old circular buffer logging code removed
-// Position logging now uses the unified Log.ino system via glfLogPositionData()
+// Initialize the log buffer
+bool glfPositionLogInit( )
+{
+    LOG_ENTRY * logEntry;
+
+    // Attempt to allocate the log buffer
+    if (logBuffer == nullptr)
+        logBuffer = (uint8_t *)r4aMalloc(logBufferSize, "Log Buffer");
+
+    logBufTail = logBuffer;
+	logBufHead = logBuffer;
+	if (logBuffer)
+    {
+        logEntry = (LOG_ENTRY *)logBuffer;
+        memset(logEntry, 0, sizeof(*logEntry));
+    }
+    return (logBuffer != nullptr);
+}
 
 //*********************************************************************
 // Log the position data (PT0 and position_counter)
@@ -89,8 +105,6 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
     static uint32_t tempLoopCount[40];
     static int entryCount = 0;
 
-        Serial.printf("glfLogPositionPrint called\r\n");
-
     // Collect entries into temporary buffer
     tempBuffer[entryCount] = logEntry->_data8;
     tempLoopCount[entryCount] = logEntry->_loopCount;
@@ -133,8 +147,6 @@ bool glfPositionlogPrintEntry()
     {
         return false;
     }
-
-               Serial.printf("glfPositionlogPrintEntry called\r\n");
 
     // Determine if the buffer is empty
     if (logBufHead == logBufTail)   // Empty list

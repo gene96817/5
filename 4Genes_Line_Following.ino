@@ -332,7 +332,8 @@ void glfInit(R4A_ROBOT_CHALLENGE * object)
 {
     challengeInit();
 
-    // Log buffer is already initialized by Log.ino system
+    // Initialize the log buffer
+    glfPositionLogInit();
 
     // Initialize sensor logging
     if (!sensorLogInit())
