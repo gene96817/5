@@ -77,7 +77,7 @@ This sketch is modified code from 01_Basic_Line_Following.ino which is modeled a
 // Sensor logging constants and types
 //****************************************
 
-const size_t sensorLogBufferSize = 8192;
+const size_t sensorLogBufferSize = 32768;   // this is circular buffer size
 
 enum SENSOR_LOG_TYPE
 {
@@ -262,8 +262,12 @@ void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
     // Verify that there is space in the buffer
     if (logNext == (SENSOR_LOG_ENTRY *)sensorLogBufTail)  // Buffer full
     {
-        Serial.printf("ERROR: Sensor log buffer full, read count: %lu!\r\n", readCount);
-        return;
+        // Advance tail to overwrite oldest entry
+        SENSOR_LOG_ENTRY * oldTail = (SENSOR_LOG_ENTRY *)sensorLogBufTail;
+        SENSOR_LOG_ENTRY * newTail = (SENSOR_LOG_ENTRY *)((uint8_t *)oldTail + (1 << oldTail->_pow2Length));
+        if (newTail >= (SENSOR_LOG_ENTRY *)&sensorLogBuffer[sensorLogBufferSize])
+            newTail = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
+        sensorLogBufTail = (uint8_t *)newTail;
     }
 
     // Add an entry to the log buffer
@@ -281,9 +285,8 @@ void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
 // Print the sensor log entry
 bool sensorLogPrint(SENSOR_LOG_ENTRY * logEntry, SENSOR_LOG_ENTRY * logNext)
 {
-    Serial.printf("Reading: %lu, Count: %lu, Sensor: %d\r\n",
+    Serial.printf("%lu, %d\r\n",
                   logEntry->_readingCount,
-                  logEntry->_microSec,
                   logEntry->_sensorValue);
 
     // Remove this entry from the log buffer
@@ -322,6 +325,7 @@ bool sensorLogPrintData()
         logNext = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
 
     // Print the log entry
+
     return sensorLogPrintRoutine[logEntry->_logType](logEntry, logNext);
 }
 
