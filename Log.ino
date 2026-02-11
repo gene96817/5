@@ -42,9 +42,6 @@ typedef bool (*LOG_PRINT_DATA_ROUTINE)(LOG_ENTRY * logEntry, LOG_ENTRY * logNext
 
 bool logLineSensorPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext);
 
-// External position print routine from PositionLog.ino
-extern bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext);
-
 //****************************************
 // Log data routines
 //****************************************
@@ -52,7 +49,6 @@ extern bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext);
 const LOG_PRINT_DATA_ROUTINE logPrintDataRoutine[] =
 {
     logLineSensorPrint,
-    glfLogPositionPrint,  // Defined in PositionLog.ino
 };
 
 //****************************************
@@ -106,10 +102,6 @@ bool logInit(const char ** stateTable,
 
 //*********************************************************************
 // Log the line sensor data and robot state
-
-//+++use this as example fcr my data structure
-//++ call this in challenge to save values
-
 void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length)
 {
     LOG_ENTRY * logEntry;
@@ -331,18 +323,6 @@ bool logLineSensorPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
 
 //*********************************************************************
 // Print the log entry
-
-//++ copy this as sample for printing my reports
-//++ keep the head, tail, buffer the same
-//++ this create the output, empties buffer as it prints
-
-//++ put these lines
-//++         // Output the debug log data
-//++         while (logPrintData());
-//++ in 5.ino routine loopCore0
-//++
-
-
 bool logPrintData()
 {
     LOG_ENTRY * logEntry;

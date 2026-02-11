@@ -156,13 +156,6 @@ int lastStripTime = 0; // Last time the strip was updated
 // multiple times during the robot operation.
 
 bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6) {
-  if (PT1 == 0 && PT2 == 7 && PT3 == 7 && PT4 == 7 && PT5 == 2 && PT6 == 7) {
-    Serial.println("Halting state detected: PT1=7, PT2=7, PT3=7, PT4=7, PT5=7, PT6=7.");
-    Serial.printf("RunTime %d, Positions PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                  glfRunTime, PT1, PT2, PT3, PT4, PT5, PT6);
-    return true;
-  }
-
   // print trace if there are at least three consecutive 7 readings
   if (PT1 == 7 && PT2 == 7 && PT3 == 7) {
     Serial.println("Possible false Halting state detected");

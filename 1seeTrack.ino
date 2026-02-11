@@ -11,7 +11,6 @@ static constexpr int NUM_HISTORY = 6;   // Number of historical states to track 
 static constexpr int NUM_READINGS = 5;  // Depth of history (last 5 readings for each state)
                                         // NUM_READINGS is to help with debugging.
                                         // Eventually this will be eliminated.
-void showHistory();   //  this does nothing
 void pushHistory(int value);
 int seeTrack();
 
@@ -43,6 +42,8 @@ void getLineSensors() {
   PT0 = lineSensors;
     position_counter++;  // Increment position counter
 
+    // Push the position_counter and PT0 into the circular buffer
+    glfLogSensorData(position_counter, PT0);
 
   // Save PT1 and PT2 when PT0 is 7 and PT1 is not 7 ... is this still used?
   if (PT0 == 7 && PT1 != 7) {

@@ -20,9 +20,6 @@ extern const size_t logBufferSize;
 extern uint32_t logStartUsec;
 
 // Forward declaration of LOG_ENTRY structure from Log.ino
-struct _LOG_ENTRY;
-typedef struct _LOG_ENTRY LOG_ENTRY;
-
 // Global instance definition
 PositionLog positionLog;
 int position_counter = 0;
@@ -39,8 +36,6 @@ size_t PositionLog::size() const {
 // Initialize the log buffer
 bool glfPositionLogInit( )
 {
-    LOG_ENTRY * logEntry;
-
     // Attempt to allocate the log buffer
     if (logBuffer == nullptr)
         logBuffer = (uint8_t *)r4aMalloc(logBufferSize, "Log Buffer");
@@ -48,10 +43,7 @@ bool glfPositionLogInit( )
     logBufTail = logBuffer;
 	logBufHead = logBuffer;
 	if (logBuffer)
-    {
-        logEntry = (LOG_ENTRY *)logBuffer;
-        memset(logEntry, 0, sizeof(*logEntry));
-    }
+        memset(logBuffer, 0, logBufferSize);
     return (logBuffer != nullptr);
 }
 
@@ -59,8 +51,8 @@ bool glfPositionLogInit( )
 // Log the position data (PT0 and position_counter)
 void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
 {
-    LOG_ENTRY * logEntry;
-    LOG_ENTRY * logNext;
+    PositionLogEntry * logEntry;
+    PositionLogEntry * logNext;
 
     // Verify that logging is running
     if ((logPrint == nullptr)       // Not logging
@@ -69,27 +61,21 @@ void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
         return;
 
     // Determine the next buffer location
-    logEntry = (LOG_ENTRY *)logBufHead;
-    logNext = (LOG_ENTRY *)((uint8_t *)logEntry + sizeof(LOG_ENTRY));
-    if (logNext >= (LOG_ENTRY *)&logBuffer[logBufferSize])
-        logNext = (LOG_ENTRY *)logBuffer;
+    logEntry = (PositionLogEntry *)logBufHead;
+    logNext = (PositionLogEntry *)((uint8_t *)logEntry + sizeof(PositionLogEntry));
+    if (logNext >= (PositionLogEntry *)&logBuffer[logBufferSize])
+        logNext = (PositionLogEntry *)logBuffer;
 
     // Verify that there is space in the buffer
-    if (logNext == (LOG_ENTRY *)logBufTail)  // Buffer full
+    if (logNext == (PositionLogEntry *)logBufTail)  // Buffer full
     {
         Serial.printf("ERROR: Position log buffer full!\r\n");
         return;
     }
 
     // Add an entry to the log buffer
-    logEntry->_logType = LOG_TYPE_POSITION;
-    logEntry->_pow2Length = 4;  // sizeof(LOG_ENTRY) = 16 = 2^4
-    logEntry->_state = 0;       // Not used for position logging
-    logEntry->_data8 = PT0;
-    logEntry->_microSec = 0;    // Not used for position logging
-    logEntry->_loopCount = posCounter;
-    logEntry->_leftSpeed = 0;   // Not used for position logging
-    logEntry->_rightSpeed = 0;  // Not used for position logging
+    logEntry->sequenceNumber = posCounter;
+    logEntry->position = PT0;  // sizeof(LOG_ENTRY) = 16 = 2^4
 
     // Insert this entry into the log buffer
     logBufHead = (uint8_t *)logNext;
@@ -97,15 +83,15 @@ void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
 
 //*********************************************************************
 // Display the position log entries (newest to oldest)
-bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
+bool glfLogPositionPrint(PositionLogEntry * logEntry, PositionLogEntry * logNext)
 {
     static uint8_t tempBuffer[40];
     static uint32_t tempLoopCount[40];
     static int entryCount = 0;
 
     // Collect entries into temporary buffer
-    tempBuffer[entryCount] = logEntry->_data8;
-    tempLoopCount[entryCount] = logEntry->_loopCount;
+    tempBuffer[entryCount] = logEntry->position;
+    tempLoopCount[entryCount] = logEntry->sequenceNumber;
 
     entryCount++;
 
@@ -116,7 +102,7 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
     if (entryCount >= 40)
     {
         // Print header with the newest sequence number
-        logPrint->printf("Position Trace: %lu ", tempLoopCount[entryCount - 1] + 39);
+        logPrint->printf("Position Trace: %lu ", tempLoopCount[entryCount - 1] );
 
         // Print positions from newest to oldest (reverse order)
         for (int i = entryCount - 1; i >= 0; i--)
@@ -136,8 +122,8 @@ bool glfLogPositionPrint(LOG_ENTRY * logEntry, LOG_ENTRY * logNext)
 
 bool glfPositionlogPrintEntry()
 {
-    LOG_ENTRY * logEntry;
-    LOG_ENTRY * logNext;
+    PositionLogEntry * logEntry;
+    PositionLogEntry * logNext;
 
     // Verify that logging is enabled
     if ((logPrint == nullptr)           // No output device
@@ -153,13 +139,10 @@ bool glfPositionlogPrintEntry()
         return false;
 
     // Compute the location of the next log entry
-    logEntry = (LOG_ENTRY *)logBufTail;
-    if (logEntry->_pow2Length)
-        logNext = (LOG_ENTRY *)((uint8_t *)logEntry + (1 << logEntry->_pow2Length));
-    else
-        logNext = logEntry;
-    if (logNext >= (LOG_ENTRY *)&logBuffer[logBufferSize])
-        logNext = (LOG_ENTRY *)logBuffer;
+    logEntry = (PositionLogEntry *)logBufTail;
+    logNext = logEntry + 1;
+    if (logNext >= (PositionLogEntry *)&logBuffer[logBufferSize])
+        logNext = (PositionLogEntry *)logBuffer;
 
     // Print the log entry
     return glfLogPositionPrint(logEntry, logNext);
