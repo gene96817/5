@@ -222,6 +222,7 @@ int16_t robotLeftSpeed;
 int16_t robotRightSpeed;
 
 Print * logPrint;       // Network connection for logging
+Print * getSerialPort = &Serial;  // Public serial/telnet port pointer
 
 #define LOG_LINE_SENSOR_DATA_POW2LENGTH     4
 
@@ -348,8 +349,8 @@ void setup()
 
     // Initialize the USB serial port
     Serial.begin(115200);
-    Serial.println();
-    Serial.printf("%s\r\n", __FILE__);
+    getSerialPort->println();
+    getSerialPort->printf("%s\r\n", __FILE__);
 
     // Display the core number
     log_d("setup() running on core %d\r\n", xPortGetCoreID());
@@ -730,8 +731,8 @@ void validateTables()
     // Validate the menu table index values
     if (menuTableEntries != (menuTableIndexMax - 1))
     {
-        Serial.printf("menuTableEntries: %d\r\n", menuTableEntries);
-        Serial.printf("menuTableIndexMax - 1: %d\r\n", menuTableIndexMax - 1);
+        getSerialPort->printf("menuTableEntries: %d\r\n", menuTableEntries);
+        getSerialPort->printf("menuTableIndexMax - 1: %d\r\n", menuTableIndexMax - 1);
         r4aReportFatalError("Fix menuTableEntries to match MENU_TABLE_INDEX");
     }
 }

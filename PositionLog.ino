@@ -69,7 +69,7 @@ void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
     // Verify that there is space in the buffer
     if (logNext == (PositionLogEntry *)logBufTail)  // Buffer full
     {
-        Serial.printf("ERROR: Position log buffer full!\r\n");
+        getSerialPort->printf("ERROR: Position log buffer full!\r\n");
         return;
     }
 

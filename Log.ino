@@ -125,7 +125,7 @@ void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length)
     // Verify that there is space in the buffer
     if (logNext == (LOG_ENTRY *)logBufTail)  // Buffer full
     {
-        Serial.printf("ERROR: Log buffer full, %d uSec!\r\n", currentUsec);
+        getSerialPort->printf("ERROR: Log buffer full, %d uSec!\r\n", currentUsec);
         return;
     }
 

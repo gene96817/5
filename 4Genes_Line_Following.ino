@@ -158,7 +158,7 @@ int lastStripTime = 0; // Last time the strip was updated
 bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6) {
   // print trace if there are at least three consecutive 7 readings
   if (PT1 == 7 && PT2 == 7 && PT3 == 7) {
-    Serial.println("Possible false Halting state detected");
+    getSerialPort->println("Possible false Halting state detected");
   }
   return false; // No halting condition met
   }
@@ -171,7 +171,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
     if ((currentMsec - lastStripTime) > 5) {
-        Serial.printf("**** WARNING TOOK TOO LONG TO START THIS STRIP ***** \r\n");
+        getSerialPort->printf("**** WARNING TOOK TOO LONG TO START THIS STRIP ***** \r\n");
     }
 
 
@@ -187,7 +187,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     // Check for halting condition
     if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
         if (g_trace) {
-            Serial.printf("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
+            getSerialPort->printf("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
                 PT1, PT2, PT3, PT4, PT5, PT6);
         }
         r4aRobotStop(&robot, millis());
@@ -278,7 +278,7 @@ void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
 // Print the sensor log entry
 bool sensorLogPrint(SENSOR_LOG_ENTRY * logEntry, SENSOR_LOG_ENTRY * logNext)
 {
-    Serial.printf("%lu, %d\r\n",
+    getSerialPort->printf("%lu, %d\r\n",
                   logEntry->_readingCount,
                   logEntry->_sensorValue);
 
@@ -335,7 +335,7 @@ void glfInit(R4A_ROBOT_CHALLENGE * object)
     // Initialize sensor logging
     if (!sensorLogInit())
     {
-        Serial.printf("WARNING: Failed to allocate sensor log buffer!\r\n");
+        getSerialPort->printf("WARNING: Failed to allocate sensor log buffer!\r\n");
     }
 }
 

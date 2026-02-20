@@ -60,14 +60,14 @@ void getLineSensors() {
     // line disappeared from view
   if (PT0 == 0 && PT1 != 0) {
     Latched0 = true;
-    Serial.printf("@ Index %d Latched0 set with Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
+    getSerialPort->printf("@ Index %d Latched0 set with Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
   }
 
   // Clear Latched0 when PT0 is not 0 and PT1 is 0
     // Line came back into view
   if (PT0 != 0 && PT1 == 0) {
     Latched0 = false;
-    Serial.printf("@ Index %d Latched0 cleared by PT0 = %d\r\n", position_counter, PT0);
+    getSerialPort->printf("@ Index %d Latched0 cleared by PT0 = %d\r\n", position_counter, PT0);
   }
 
 
@@ -105,7 +105,7 @@ if (g_trace) {
 int seeTrack() {
 
     if (pcf8574.read(&lineSensors) == false) {
-        Serial.println("Error reading sensors");     // report error if read fails
+        getSerialPort->println("Error reading sensors");     // report error if read fails
         return -1;                                   // should this be "return true"?
     };
 

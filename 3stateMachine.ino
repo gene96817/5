@@ -142,7 +142,7 @@ void processState(int PT1, int PT2) {
   if (PT1 < 0 || PT1 >= NUM_PT1_STATES || PT2 < 0 || PT2 >= NUM_PT2_STATES) {
     char errorMsg[100];
     sprintf(errorMsg, "Error: PT1=%d, PT2=%d out of range", PT1, PT2);
-    Serial.println(errorMsg);
+    getSerialPort->println(errorMsg);
     return;
   }
 
@@ -194,7 +194,7 @@ void processState(int PT1, int PT2) {
             "Action: Speed=%d, Direction=%d, Comment: %s",
             PT1, PT2, stateIndex,
             action->speed, action->direction, action->comment);
-    Serial.println(traceMsg);
+    getSerialPort->println(traceMsg);
   }
 
 
@@ -206,7 +206,7 @@ void processState(int PT1, int PT2) {
 
 // Initialize function (call this in setup())
 void initializeStateMachine(int initialSpeed, int initialDirection) {
-	Serial.println("Running initializeStateMachine \n\r");
+	getSerialPort->println("Running initializeStateMachine \n\r");
   g_speed = initialSpeed;
   g_direction = initialDirection;
   SetMotor(g_speed, g_direction, "initial Speed and Direction");
