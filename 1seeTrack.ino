@@ -43,17 +43,25 @@ void getLineSensors() {
     position_counter++;  // Increment position counter
 
     // Push the position_counter and PT0 into the circular buffer
-    glfLogSensorData(position_counter, PT0);
+    if (GLF_ENABLE_POSITION_LOGGING) {
+        if (GLF_LOG_START_INDEX <= position_counter) {
+        glfLogSensorData(position_counter, PT0);
+        }}
+    if (GLF_ENABLE_POSITION_LOG_PRINTING) {
+        	if ((position_counter - GLF_LOG_START_INDEX) % GLF_LOG_BLOCK_LENGTH == 0) {
+            sensorLogPrintBlock(GLF_LOG_BLOCK_LENGTH);
+    }}
 
-  // Save PT1 and PT2 when PT0 is 7 and PT1 is not 7 ... is this still used?
-  if (PT0 == 7 && PT1 != 7) {
-    oldP1 = PT1;
-    oldP2 = PT2;
-  }
+    // Set Latched7 when PT0 and PT1 are both 7
+    if (PT0 == 7 && PT1 == 7) {
+        Latched7 = true;
+        getSerialPort->printf("@ Index %d Latched7 set with Latched7StateIndex %d\r\n", position_counter, Latched7StateIndex);
+    }
 
   // Clear Latched7 when PT0 is not 7 and PT1 is 7
   if (PT0 != 7 && PT1 == 7) {
     Latched7 = false;
+      getSerialPort->printf("@ Index %d Latched7 cleared by PT0 = %d\r\n", position_counter, PT0);
   }
 
   // Set Latched0 when PT0 is 0 and PT1 is not 0
@@ -71,8 +79,7 @@ void getLineSensors() {
   }
 
 
-// Log position data using Log.ino system
-glfLogPositionData(PT0, position_counter);
+
 // test trace message
     if (debugPrint && dbgJust)
         debugPrint->printf("Just read Position %d: PT0=%d\r\n", position_counter, PT0);

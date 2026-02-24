@@ -105,6 +105,13 @@
 // Constants
 //****************************************
 
+#define GLF_DEBUG_MOTORS        0
+#define GLF_DEBUG_STATES        0
+#define GLF_ENABLE_POSITION_LOGGING 1
+#define GLF_ENABLE_POSITION_LOG_PRINTING 1
+#define GLF_LOG_START_INDEX      0
+#define GLF_LOG_BLOCK_LENGTH     50
+
 enum CHALLENGE_INDEX
 {
     CHALLENGE_NONE = 0,
@@ -669,8 +676,10 @@ void loopCore0()
         telnet.update(telnetEnable, r4aWifiStationOnline);
 
         // Output the debug log data
+        #if GLF_ENABLE_POSITION_LOG_PRINTING
         while (glfPositionlogPrintEntry());
-// need to receive false to pass this section allow other code to run.
+        // need to receive false to pass this section allow other code to run.
+        #endif
 
 
 

@@ -114,20 +114,17 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object);
 void glfInit(R4A_ROBOT_CHALLENGE* object);
 void glfStart(R4A_ROBOT_CHALLENGE* object);
 void glfStop(R4A_ROBOT_CHALLENGE* object);
-bool haltingcondition(int PT1, int PT2, int PT3);
+bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6);
 void menuGlfStart(const struct _R4A_MENU_ENTRY* menuEntry, const char* command, Print* display);
 //****************************************
 // Constants
 //****************************************
 
-#define GLF_DEBUG_MOTORS        0
-#define GLF_DEBUG_STATES        0
-
 //****************************************
 // Globals
 //****************************************
 
-float inchderate = 0.85f;             // inchderate is a factor to derate the speed
+float inchderate = 0.85f;          // inchderate is a factor to derate the speed
                                     // derate factor to the speeds in the state table
                                     // default is inchderate = 1.0, which is no derate
 uint32_t glfRunTime  = 0;         // Record the run time in milliseconds
@@ -144,7 +141,7 @@ int  positions_to_print = 40;
 int glfTimeBefore = 0;  //Record each non-blocking time
 int glfTimeCount = 0;   //Record the number of non-blocking times
 int glfTimeFlag = 0;    //Record the blink time
-int lastStripTime = 0; // Last time the strip was updated
+int lastStripTime = 0; // Last time the strip was called
 
 
 
@@ -155,30 +152,13 @@ int lastStripTime = 0; // Last time the strip was updated
 // routine then must return.  The robot layer will call this routine
 // multiple times during the robot operation.
 
-bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6) {
-  // print trace if there are at least three consecutive 7 readings
-  if (PT1 == 7 && PT2 == 7 && PT3 == 7) {
-    getSerialPort->println("Possible false Halting state detected");
-  }
-  return false; // No halting condition met
-  }
-
-
-
 void glfChallenge(R4A_ROBOT_CHALLENGE* object)
 {
     uint32_t currentMsec = millis();
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
-    if ((currentMsec - lastStripTime) > 5) {
-        getSerialPort->printf("**** WARNING TOOK TOO LONG TO START THIS STRIP ***** \r\n");
-    }
-
-
     // Read the line sensors
     seeTrack();
-
-    // Position logging happens automatically in seeTrack() via glfLogPositionData()
 
     // Update the position history
     // this is broken
@@ -323,6 +303,53 @@ bool sensorLogPrintData()
 }
 
 //*********************************************************************
+// Print a block of sensor log entries in one line
+void sensorLogPrintBlock(size_t blockLength)
+{
+    SENSOR_LOG_ENTRY * logEntry;
+    SENSOR_LOG_ENTRY * currentEntry;
+
+    // Verify that logging is enabled
+    if ((sensorLogBuffer == nullptr) || (sensorLogBufHead == nullptr) || (sensorLogBufTail == nullptr))
+        return;
+
+    // Check if buffer is empty
+    if (sensorLogBufHead == sensorLogBufTail)
+        return;
+
+    // Get the first entry (at tail)
+    logEntry = (SENSOR_LOG_ENTRY *)sensorLogBufTail;
+
+    // Print the first position index
+    getSerialPort->printf("%lu ", logEntry->_microSec);
+
+    // Print blockLength positions
+    currentEntry = logEntry;
+    for (size_t i = 0; i < blockLength; i++) {
+        // Check if we've caught up to head (no more entries)
+        if ((uint8_t*)currentEntry == sensorLogBufHead)
+            break;
+
+        getSerialPort->printf("%d ", currentEntry->_sensorValue);
+
+        // Move to next entry
+        SENSOR_LOG_ENTRY * nextEntry;
+        if (currentEntry->_pow2Length)
+            nextEntry = (SENSOR_LOG_ENTRY *)((uint8_t *)currentEntry + (1 << currentEntry->_pow2Length));
+        else
+            nextEntry = currentEntry;
+        if (nextEntry >= (SENSOR_LOG_ENTRY *)&sensorLogBuffer[sensorLogBufferSize])
+            nextEntry = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
+
+        // Advance tail to remove this entry from buffer
+        sensorLogBufTail = (uint8_t *)nextEntry;
+        currentEntry = nextEntry;
+    }
+
+    getSerialPort->println();
+}
+
+//*********************************************************************
 // The robotStart calls this routine before switching to the initial
 // delay state.
 void glfInit(R4A_ROBOT_CHALLENGE * object)
@@ -405,5 +432,10 @@ void glfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry,
 // perform any other actions.
 void glfStop(R4A_ROBOT_CHALLENGE * object)
 {
+    // flush log printing before stopping
+    #if GLF_ENABLE_POSITION_LOG_PRINTING
+    positionLog.printDebugEntries(*getSerialPort, positions_to_print);
+    #endif
+
     challengeStop();
 }
