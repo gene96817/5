@@ -12,8 +12,8 @@ static constexpr int NUM_READINGS = 5;  // Depth of history (last 5 readings for
                                         // NUM_READINGS is to help with debugging.
                                         // Eventually this will be eliminated.
 void pushHistory(int value);
+void getLineSensors();
 int seeTrack();
-
 
 int PT0 = 0;                                               // Initial lineSensors reading
 int PT1 = 0, PT2 = 0, PT3 = 0, PT4 = 0, PT5 = 0, PT6 = 0;  // External declarations for PT1 to PT5
@@ -37,10 +37,17 @@ void getLineSensors() {
   const uint8_t reverse_lookup[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
   lineSensors = reverse_lookup[lineSensors];
 
-
   // Multi-state history array: rows for each PT state, columns for history depth
   PT0 = lineSensors;
     position_counter++;  // Increment position counter
+
+    // Push history before processing states
+     PT6 = PT5;
+     PT5 = PT4;
+     PT4 = PT3;
+     PT3 = PT2;
+     PT2 = PT1;
+     PT1 = PT0;
 
     // Push the position_counter and PT0 into the circular buffer
     if (GLF_ENABLE_POSITION_LOGGING) {
@@ -53,60 +60,64 @@ void getLineSensors() {
     }}
 
     // Set Latched7 when PT0 and PT1 are both 7
-    if (PT0 == 7 && PT1 == 7) {
+    if (PT1 == 7 && PT2 == 7) {
         Latched7 = true;
-        getSerialPort->printf("@ Index %d Latched7 set with Latched7StateIndex %d\r\n", position_counter, Latched7StateIndex);
+        // Calculate Latched7StateIndex as PT2 * 8 + PT1
+        Latched7StateIndex = PT2 * 8 + PT1;
+        getSerialPort->printf("@Index %d Latched7 set Latched7 StateIndex %d\r\n", position_counter, Latched7StateIndex);
     }
 
-  // Clear Latched7 when PT0 is not 7 and PT1 is 7
-  if (PT0 != 7 && PT1 == 7) {
+  // Clear Latched7 when PT1 is not 7 and PT2 is 7
+  if (PT1 != 7 && PT2 == 7) {
     Latched7 = false;
-      getSerialPort->printf("@ Index %d Latched7 cleared by PT0 = %d\r\n", position_counter, PT0);
+      getSerialPort->printf("@Index %d Latched7 cleared by PT1= %d\r\n", position_counter, PT1);
   }
 
-  // Set Latched0 when PT0 is 0 and PT1 is not 0
+  // Set Latched0 when PT1 is 0 and PT2 is not 0
     // line disappeared from view
-  if (PT0 == 0 && PT1 != 0) {
+
+  if (PT1 == 0 && PT2 != 0) {
     Latched0 = true;
-    getSerialPort->printf("@ Index %d Latched0 set with Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
+    // Calculate Latched0StateIndex based on PT2&PT3 --previous state
+    switch (PT2) {
+      case 2:
+        Latched0StateIndex = PT3 * 8 + 2;  // 18
+        break;
+      case 1:
+        Latched0StateIndex = PT3 * 8 + 1;  // 9
+        break;
+      case 3:
+        Latched0StateIndex = PT3 * 8 + 3;  // 27
+        break;
+      case 4:
+        Latched0StateIndex = PT3 * 8 + 4;  // 36
+        break;
+      case 6:
+        Latched0StateIndex = PT3 * 8 + 6;  // 54
+        break;
+      default:
+        Latched0StateIndex = 0;  // Default case
+        break;
+    }
+    getSerialPort->printf("@Index %d Latched0 set Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
   }
 
-  // Clear Latched0 when PT0 is not 0 and PT1 is 0
+  // Clear Latched0 when PT1 is not 0 and PT2 is 0
     // Line came back into view
-  if (PT0 != 0 && PT1 == 0) {
+  if (PT1 != 0 && PT2 == 0) {
     Latched0 = false;
-    getSerialPort->printf("@ Index %d Latched0 cleared by PT0 = %d\r\n", position_counter, PT0);
+    getSerialPort->printf("@Index %d Latched0 cleared PT1=%d\r\n", position_counter, PT1);
   }
-
-
 
 // test trace message
     if (debugPrint && dbgJust)
-        debugPrint->printf("Just read Position %d: PT0=%d\r\n", position_counter, PT0);
+        debugPrint->printf("Just read Position %d: PT1=%d\r\n", position_counter, PT1);
 
 }
 
-#define gLF_DEBUG_STATES 0  // Set to 1 to enable debug output for sensor states
+#define gLF_DEBUG_STATES 1  // Set to 1 to enable debug output for sensor states
 
 // Global variables
-
-// Add new value
-void pushHistory(int value) {
-  // Serial.printf("***** pushHistory called with PT0: %d\r\n", value);
-  PT6 = PT5;
-  PT5 = PT4;
-  PT4 = PT3;
-  PT3 = PT2;
-  PT2 = PT1;
-  PT1 = PT0;
-/**************
-if (g_trace) {
-      Serial.printf("1-73 seq %d, Pos PT1: %d, PT2: %d, PT3: %d, PT4: %d, PT5: %d, PT6: %d\r\n",
-                position_counter, PT1, PT2, PT3, PT4, PT5, PT6);
-  }
-*************/
-}
-
 
 //  seeTrack function
 int seeTrack() {

@@ -160,9 +160,6 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     // Read the line sensors
     seeTrack();
 
-    // Update the position history
-    // this is broken
-    pushHistory(PT0);
 
     // Check for halting condition
     if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
