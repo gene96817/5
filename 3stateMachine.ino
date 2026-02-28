@@ -14,7 +14,6 @@
 #include <functional>
 #include "4GenesLineFollowing.h"
 
-
 // Constants
 #define NUM_PT1_STATES 8
 #define NUM_PT2_STATES 8
@@ -39,17 +38,17 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 10, 160, "Missed right turn" },                // PT1=3
   { 10, -90, "Recenter, too far left" },        // PT1=4
   { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 10, -160, "Sharp left turn" },                 // PT1=6
+  { 6, -140, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=1: Actions for PT1=0 to PT1=7
   { 10, 40, "Lost track, drift right" },          // PT1=0
   { 6, 120, "Recenter, too far right" },          // PT1=1
   { 6,  0, "Steady, stay centered" },            // PT1=2
-  { 16, 160, "Missed right turn" },                // PT1=3
+  { 6, 160, "Missed right turn" },                // PT1=3
   { 12, -90, "Recenter with left drift" },        // PT1=4
   { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 10, -160, "Left turn" },                       // PT1=6
+  { 6, -140, "Left turn" },                       // PT1=6
   { 6, 170, "Halting condition?" },                 // PT1=7
 
   // PT2=2: Actions for PT1=0 to PT1=7
@@ -59,27 +58,27 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 10, 160, "Missed right turn" },                // PT1=3
   { 6, -120, "Recenter with left drift" },        // PT1=4
   { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -160, "Left turn turn" },                  // PT1=6
+  { 6, -165, "Left turn" },                  // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=3: Actions for PT1=0 to PT1=7
   { 8, 180, "Lost track, backup" },              // PT1=0
   { 16, 90, "Need more right, right turn" },          // PT1=1
   { 10, 0, "Now centered" },                      // PT1=2
-  { 10, 160, "Need more right, right turn" },       // PT1=3
-  { 12, -90, "Need more right, right turn" },        // PT1=4
+  { 6, 160, "Need more right, right turn" },       // PT1=3
+  { 6, -90, "Need more right, right turn" },        // PT1=4
   { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 10, -160, "Too much right, Left turn" },      // PT1=6
+  { 6, -140, "Too much right, Left turn" },      // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=4: Actions for PT1=0 to PT1=7
   { 6, 40, "Lost track more left" },        // PT1=0
-  { 12, 90, "Recenter forward motion" },         // PT1=1
+  { 6, 90, "Recenter forward motion" },         // PT1=1
   { 6, 0, "Now centered" },                   // PT1=2
-  { 10, 160, "Missed right turn" },               // PT1=3
-  { 6, -120, "Recenter with left drift" },       // PT1=4
+  { 6, 160, "Missed right turn" },               // PT1=3
+  { 6, -100, "Recenter with left drift" },       // PT1=4
   { 6, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -170, "Sharp right turn" },                 // PT1=6
+  { 6, -140, "Sharp right turn" },                 // PT1=6
   { 6, -165, "Halting condition?" },                 // PT1=7
 
   // PT2=5: Actions for PT1=0 toPT1=7
@@ -89,7 +88,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 10, 160, "Missed right turn" },               // PT1=3
   { 12, -90, "Recenter with left drift" },       // PT1=4
   { 10, 45, "Re-centering from a fork" },         // PT1=5
-  { 10, -160, "Sharp left turn" },                 // PT1=6
+  { 6, -140, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=6: Special halt detection states. PT1=0..6 are false detections, PT1=7 is the actual stop.
@@ -97,9 +96,9 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 12, 90, "Over corrected, right to center car" },    // PT1=1
   { 6, 0, "Now centered"  },                          // PT1=2
   { 16, 160, "Too much left, turn right" },             // PT1=3
-  { 6, -90, "Not enough left, turn left" },            // PT1=4
+  { 6, -110, "Not enough left, turn left" },            // PT1=4
   { 12, 30, "False detection of halt, keep going" },    // PT1=5
-  { 6, -170, "Left turn" },                            // PT1=6
+  { 6, -165, "Left turn" },                            // PT1=6
   { 6, -160, "Incomplete left turn, more left turn" },     // PT1=7
 
   // PT2=7: Actions for PT1=0 to PT1=7
@@ -115,65 +114,56 @@ static const StateAction g_stateTable[NUM_STATES] = {
 };
 
 // Implementation of executeAction
-void executeAction(const StateAction* action) {
-// if (g_trace) {Serial.println("executeAction called");}
-    // g_speed = action->speed * inchderate;
-    g_speed = action->speed * inchderate; // Use the speed directly from the action
+void executeAction() {
+    // First, process state with latching logic using global PT1 and PT2
+    int stateIndex = processState(PT1, PT2);
+
+    // Get the action from the state table
+    const StateAction* action = &g_stateTable[stateIndex];
+
+    // Extract speed, direction, and comment from the action
+    g_speed = action->speed; // Use the speed directly from the action
     g_direction = action->direction;
     g_comment = action->comment; //Update the global comment
-    // Call your motor control function here
 
+    // Call motor control function
     SetMotor(g_speed, g_direction, g_comment);
-    // Serial.printf("SetMotor returned using derate %f, speed %d, direction %d, comment %s \r\n",
-    //         inchderate, g_speed, g_direction, g_comment.c_str());
-    // Serial.printf("SetMotor returned using speed %d, direction %d, comment %s \r\n",
-    //           g_speed, g_direction, g_comment.c_str());
 }
 
 
-void processState(int PT1, int PT2) {
-    // retrieve action from state
-
-
+// Process state with latching logic - returns the stateIndex to use
+int processState(int PT1, int PT2) {
     // Validate index range
-  if (PT1 < 0 || PT1 >= NUM_PT1_STATES || PT2 < 0 || PT2 >= NUM_PT2_STATES) {
-    char errorMsg[100];
-    sprintf(errorMsg, "Error: PT1=%d, PT2=%d out of range", PT1, PT2);
-    getSerialPort->println(errorMsg);
-    return;
-  }
+    if (PT1 < 0 || PT1 >= NUM_PT1_STATES || PT2 < 0 || PT2 >= NUM_PT2_STATES) {
+        char errorMsg[100];
+        sprintf(errorMsg, "Error: PT1=%d, PT2=%d out of range", PT1, PT2);
+        getSerialPort->println(errorMsg);
+        return 0; // Return default state index
+    }
 
-  // Compute state index and retrieve state action
-  int stateIndex = PT2 * NUM_PT1_STATES + PT1;
+    // Compute state index
+    int stateIndex = PT2 * NUM_PT1_STATES + PT1;
 
-  // Use Latched7StateIndex if Latched7 is active
-  if (Latched7) {
-    stateIndex = Latched7StateIndex;
-  }
+    // Use Latched7StateIndex if Latched7 is active
+    if (Latched7) {
+        stateIndex = Latched7StateIndex;
+    }
 
-  // Use Latched0StateIndex if Latched0 is active
-  if (Latched0) {
-    stateIndex = Latched0StateIndex;
-  }
+    // Use Latched0StateIndex if Latched0 is active
+    if (Latched0) {
+        stateIndex = Latched0StateIndex;
+    }
 
+    // Debug/tracing output
+    if (g_trace) {
+        char traceMsg[200];
+        sprintf(traceMsg,
+                "State Processed: PT1=%d, PT2=%d, StateIndex=%d",
+                PT1, PT2, stateIndex);
+        getSerialPort->println(traceMsg);
+   }
 
-
-  const StateAction* action = &g_stateTable[stateIndex];
-
-  // Debug/tracing output
-  if (g_trace) {
-    char traceMsg[200];
-    sprintf(traceMsg,
-            "State Processed: PT1=%d, PT2=%d, StateIndex=%d | "
-            "Action: Speed=%d, Direction=%d, Comment: %s",
-            PT1, PT2, stateIndex,
-            action->speed, action->direction, action->comment);
-    getSerialPort->println(traceMsg);
-  }
-
-
-  // Execute the action
-  executeAction(action);
+    return stateIndex;
 }
 
 

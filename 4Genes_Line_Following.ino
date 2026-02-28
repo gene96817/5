@@ -124,9 +124,6 @@ void menuGlfStart(const struct _R4A_MENU_ENTRY* menuEntry, const char* command, 
 // Globals
 //****************************************
 
-float inchderate = 0.85f;          // inchderate is a factor to derate the speed
-                                    // derate factor to the speeds in the state table
-                                    // default is inchderate = 1.0, which is no derate
 uint32_t glfRunTime  = 0;         // Record the run time in milliseconds
 uint32_t glfStartTime = 0;         // Time glf starts
 
@@ -154,12 +151,12 @@ int lastStripTime = 0; // Last time the strip was called
 
 void glfChallenge(R4A_ROBOT_CHALLENGE* object)
 {
+
     uint32_t currentMsec = millis();
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
     // Read the line sensors
     seeTrack();
-
 
     // Check for halting condition
     if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
@@ -171,12 +168,8 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
         return;
     }
 
-    // Calculate the state index and get the action
-    int stateIndex = PT2 * NUM_PT1_STATES + PT1;
-    const StateAction* action = &g_stateTable[stateIndex];
-
-    // Update the robot direction
-    executeAction(action);
+    // Execute action (which internally calls processState for latching)
+    executeAction();
     lastStripTime = millis();
 
     return;

@@ -80,17 +80,20 @@ void getLineSensors() {
     Latched0 = true;
     // Calculate Latched0StateIndex based on PT2&PT3 --previous state
     switch (PT2) {
-      case 2:
-        Latched0StateIndex = PT3 * 8 + 2;  // 18
-        break;
       case 1:
         Latched0StateIndex = PT3 * 8 + 1;  // 9
+        break;
+      case 2:
+        Latched0StateIndex = PT3 * 8 + 2;  // 18
         break;
       case 3:
         Latched0StateIndex = PT3 * 8 + 3;  // 27
         break;
       case 4:
         Latched0StateIndex = PT3 * 8 + 4;  // 36
+        break;
+      case 5:
+        Latched0StateIndex = PT3 * 8 + 5;  // 36
         break;
       case 6:
         Latched0StateIndex = PT3 * 8 + 6;  // 54
@@ -107,6 +110,7 @@ void getLineSensors() {
   if (PT1 != 0 && PT2 == 0) {
     Latched0 = false;
     getSerialPort->printf("@Index %d Latched0 cleared PT1=%d\r\n", position_counter, PT1);
+
   }
 
 // test trace message

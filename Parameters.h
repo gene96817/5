@@ -33,7 +33,7 @@ bool dbgJust;
 int16_t glfSpeedSlow;
 int16_t glfSpeedMedium;
 int16_t glfSpeedFast;
-bool g_trace = true;      // if TRUE, print
+bool g_trace = false;      // if TRUE, print
 bool glfSetMotorDebug;
 
 //****************************************

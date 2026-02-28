@@ -109,7 +109,7 @@
 #define GLF_DEBUG_STATES        0
 #define GLF_ENABLE_POSITION_LOGGING 1
 #define GLF_ENABLE_POSITION_LOG_PRINTING 1
-#define GLF_LOG_START_INDEX      1000
+#define GLF_LOG_START_INDEX      1
 #define GLF_LOG_BLOCK_LENGTH     50
 
 enum CHALLENGE_INDEX
@@ -151,7 +151,9 @@ typedef void (*START_CHALLENGE)(Print * display);
 bool contextCreate(void ** contextData, NetworkClient * client);
 void blfStart(Print * display);
 void glfStart(Print * display);
+void glfStart(R4A_ROBOT_CHALLENGE * object);
 void ulfStart(Print * display);
+void ulfStart(R4A_ROBOT_CHALLENGE * object);
 
 // Additional forward declarations
 bool logPrintData();
