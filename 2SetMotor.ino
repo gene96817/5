@@ -1,6 +1,6 @@
 // SetMotor.ino
 // Created by Eugene Chang on 3/7/25.
-// This code takes iss called by 3stateMachine.ino with the speed and direction
+// This code takes is called by 3stateMachine.ino with the speed and direction
 // SetMotor and converts it to a related Motor_Move command.
 //
 /*

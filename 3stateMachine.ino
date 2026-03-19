@@ -42,32 +42,32 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=1: Actions for PT1=0 to PT1=7
-  { 10, 40, "Lost track, drift right" },          // PT1=0
-  { 6, 120, "Recenter, too far right" },          // PT1=1
+  { 8, 40, "Lost track, drift right" },          // PT1=0
+  { 8, 140, "Recenter, too far right" },          // PT1=1
   { 6,  0, "Steady, stay centered" },            // PT1=2
   { 6, 160, "Missed right turn" },                // PT1=3
-  { 12, -90, "Recenter with left drift" },        // PT1=4
-  { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -140, "Left turn" },                       // PT1=6
+  { 8, -90, "Recenter with left drift" },        // PT1=4
+  { 8, 30, "Re-centering from a fork" },         // PT1=5
+  { 6, -120, "Left turn" },                       // PT1=6
   { 6, 170, "Halting condition?" },                 // PT1=7
 
   // PT2=2: Actions for PT1=0 to PT1=7
   { 8, 0, "Lost track, watch of the line" },      // PT1=0
-  { 6, 120, "Recenter forward motion" },           // PT1=1
+  { 8, 140, "Recenter forward motion" },           // PT1=1
   { 6, 0, "Now centered"  },                      // PT1=2
-  { 10, 160, "Missed right turn" },                // PT1=3
-  { 6, -120, "Recenter with left drift" },        // PT1=4
-  { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -165, "Left turn" },                  // PT1=6
+  { 8, 140, "Missed right turn" },                // PT1=3
+  { 8, -120, "Recenter with left drift" },        // PT1=4
+  { 8, 30, "Re-centering from a fork" },         // PT1=5
+  { 6, -150, "Left turn" },                  // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=3: Actions for PT1=0 to PT1=7
   { 8, 180, "Lost track, backup" },              // PT1=0
-  { 16, 90, "Need more right, right turn" },          // PT1=1
-  { 10, 0, "Now centered" },                      // PT1=2
-  { 6, 160, "Need more right, right turn" },       // PT1=3
+  { 8, 140, "Need more right, right turn" },          // PT1=1
+  { 8, 0, "Now centered" },                      // PT1=2
+  { 8, 140, "Need more right, right turn" },       // PT1=3
   { 6, -90, "Need more right, right turn" },        // PT1=4
-  { 12, 30, "Re-centering from a fork" },         // PT1=5
+  { 8, 30, "Re-centering from a fork" },         // PT1=5
   { 6, -140, "Too much right, Left turn" },      // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
@@ -75,10 +75,10 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 6, 40, "Lost track more left" },        // PT1=0
   { 6, 90, "Recenter forward motion" },         // PT1=1
   { 6, 0, "Now centered" },                   // PT1=2
-  { 6, 160, "Missed right turn" },               // PT1=3
-  { 6, -100, "Recenter with left drift" },       // PT1=4
+  { 8, 140, "Missed right turn" },               // PT1=3
+  { 8, -120, "Recenter with left drift" },       // PT1=4
   { 6, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -140, "Sharp right turn" },                 // PT1=6
+  { 8, -140, "Sharp right turn" },                 // PT1=6
   { 6, -165, "Halting condition?" },                 // PT1=7
 
   // PT2=5: Actions for PT1=0 toPT1=7
@@ -93,11 +93,11 @@ static const StateAction g_stateTable[NUM_STATES] = {
 
   // PT2=6: Special halt detection states. PT1=0..6 are false detections, PT1=7 is the actual stop.
   { 8, 180, "Lost track, backup" },                // PT1=0
-  { 12, 90, "Over corrected, right to center car" },    // PT1=1
+  { 8, 90, "Over corrected, right to center car" },    // PT1=1
   { 6, 0, "Now centered"  },                          // PT1=2
-  { 16, 160, "Too much left, turn right" },             // PT1=3
+  { 8, 160, "Too much left, turn right" },             // PT1=3
   { 6, -110, "Not enough left, turn left" },            // PT1=4
-  { 12, 30, "False detection of halt, keep going" },    // PT1=5
+  { 8, 30, "False detection of halt, keep going" },    // PT1=5
   { 6, -165, "Left turn" },                            // PT1=6
   { 6, -160, "Incomplete left turn, more left turn" },     // PT1=7
 

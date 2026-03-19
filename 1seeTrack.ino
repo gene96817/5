@@ -20,6 +20,9 @@ int PT1 = 0, PT2 = 0, PT3 = 0, PT4 = 0, PT5 = 0, PT6 = 0;  // External declarati
 
 // extern int PW0, PW1;  //  Previous reading for PT1, not used in the current logic
 extern int position_counter;  // Global position counter from PositionLog
+extern uint32_t sensorReadingCount;  // Sensor reading counter
+extern uint32_t sensorLogStartCount;  // Start logging at this count
+extern uint32_t sensorLogEndCount;    // Stop logging at this count
 int oldP1 = 0, oldP2 = 0;  // Store previous PT1 and PT2 values when PT0 is 7 and PT1 is not 7
 bool Latched7 = false;  // Flag to indicate when condition is detected
 int Latched7StateIndex = 0;  // Store stateIndex when Latched7 is set
@@ -61,56 +64,71 @@ void getLineSensors() {
 
     // Set Latched7 when PT0 and PT1 are both 7
     if (PT1 == 7 && PT2 == 7) {
-        Latched7 = true;
-        // Calculate Latched7StateIndex as PT2 * 8 + PT1
-        Latched7StateIndex = PT2 * 8 + PT1;
-        getSerialPort->printf("@Index %d Latched7 set Latched7 StateIndex %d\r\n", position_counter, Latched7StateIndex);
+        if (!Latched7) {  // Only set and print on transition from false to true
+            Latched7 = true;
+            // Calculate Latched7StateIndex as PT2 * 8 + PT1
+            Latched7StateIndex = PT2 * 8 + PT1;
+            // Only print if within logging range
+            if (sensorLogEndCount == 0 || (sensorReadingCount >= sensorLogStartCount && sensorReadingCount < sensorLogEndCount)) {
+                getSerialPort->printf("@Index %d Latched7 set Latched7 StateIndex %d\r\n", position_counter, Latched7StateIndex);
+            }
+        }
     }
 
   // Clear Latched7 when PT1 is not 7 and PT2 is 7
   if (PT1 != 7 && PT2 == 7) {
     Latched7 = false;
-      getSerialPort->printf("@Index %d Latched7 cleared by PT1= %d\r\n", position_counter, PT1);
+    // Only print if within logging range
+    if (sensorLogEndCount == 0 || (sensorReadingCount >= sensorLogStartCount && sensorReadingCount < sensorLogEndCount)) {
+        getSerialPort->printf("@Index %d Latched7 cleared by PT1= %d\r\n", position_counter, PT1);
+    }
   }
 
   // Set Latched0 when PT1 is 0 and PT2 is not 0
     // line disappeared from view
 
   if (PT1 == 0 && PT2 != 0) {
-    Latched0 = true;
-    // Calculate Latched0StateIndex based on PT2&PT3 --previous state
-    switch (PT2) {
-      case 1:
-        Latched0StateIndex = PT3 * 8 + 1;  // 9
-        break;
-      case 2:
-        Latched0StateIndex = PT3 * 8 + 2;  // 18
-        break;
-      case 3:
-        Latched0StateIndex = PT3 * 8 + 3;  // 27
-        break;
-      case 4:
-        Latched0StateIndex = PT3 * 8 + 4;  // 36
-        break;
-      case 5:
-        Latched0StateIndex = PT3 * 8 + 5;  // 36
-        break;
-      case 6:
-        Latched0StateIndex = PT3 * 8 + 6;  // 54
-        break;
-      default:
-        Latched0StateIndex = 0;  // Default case
-        break;
+    if (!Latched0) {  // Only set and print on transition from false to true
+        Latched0 = true;
+        // Calculate Latched0StateIndex based on PT2&PT3 --previous state
+        switch (PT2) {
+          case 1:
+            Latched0StateIndex = PT3 * 8 + 1;  // 9
+            break;
+          case 2:
+            Latched0StateIndex = PT3 * 8 + 2;  // 18
+            break;
+          case 3:
+            Latched0StateIndex = PT3 * 8 + 3;  // 27
+            break;
+          case 4:
+            Latched0StateIndex = PT3 * 8 + 4;  // 36
+            break;
+          case 5:
+            Latched0StateIndex = PT3 * 8 + 5;  // 36
+            break;
+          case 6:
+            Latched0StateIndex = PT3 * 8 + 6;  // 54
+            break;
+          default:
+            Latched0StateIndex = 0;  // Default case
+            break;
+        }
+        // Only print if within logging range
+        if (sensorLogEndCount == 0 || (sensorReadingCount >= sensorLogStartCount && sensorReadingCount < sensorLogEndCount)) {
+            getSerialPort->printf("@Index %d Latched0 set Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
+        }
     }
-    getSerialPort->printf("@Index %d Latched0 set Latched0StateIndex %d\r\n", position_counter, Latched0StateIndex);
   }
 
   // Clear Latched0 when PT1 is not 0 and PT2 is 0
     // Line came back into view
   if (PT1 != 0 && PT2 == 0) {
     Latched0 = false;
-    getSerialPort->printf("@Index %d Latched0 cleared PT1=%d\r\n", position_counter, PT1);
-
+    // Only print if within logging range
+    if (sensorLogEndCount == 0 || (sensorReadingCount >= sensorLogStartCount && sensorReadingCount < sensorLogEndCount)) {
+        getSerialPort->printf("@Index %d Latched0 cleared PT1=%d\r\n", position_counter, PT1);
+    }
   }
 
 // test trace message

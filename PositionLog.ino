@@ -6,6 +6,7 @@
 
 //****************************************
 // Position log type for LOG_TYPE enum
+// This does the debug log collection and printing
 //****************************************
 #define LOG_TYPE_POSITION 1
 
@@ -30,7 +31,7 @@ bool PositionLog::isEmpty() const {
 
 size_t PositionLog::size() const {
     if (isFull) return BUFFER_SIZE;
-    return (writeIndex >= readIndex) ? writeIndex - readIndex : BUFFER_SIZE - (readIndex - writeIndex);
+    return (writeIndex >= readIndex)? writeIndex - readIndex : BUFFER_SIZE - (readIndex - writeIndex);
 }
 
 // Initialize the log buffer

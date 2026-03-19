@@ -109,6 +109,10 @@ volatile uint8_t * sensorLogBufHead = nullptr;
 volatile uint8_t * sensorLogBufTail = nullptr;
 uint32_t sensorReadingCount = 0;
 
+// Sensor logging range control
+uint32_t sensorLogStartCount = 500;     // Start logging at this count (X)
+uint32_t sensorLogEndCount =500000;       // Stop logging and robot at this count (Y)
+
 // Function declarations
 void glfChallenge(R4A_ROBOT_CHALLENGE* object);
 void glfInit(R4A_ROBOT_CHALLENGE* object);
@@ -154,6 +158,16 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
 
     uint32_t currentMsec = millis();
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
+
+    // Check if sensor logging range limit reached
+    if (sensorLogEndCount > 0 && sensorReadingCount >= sensorLogEndCount) {
+        if (g_trace) {
+            getSerialPort->printf("***** Sensor logging reached end count %lu, stopping robot.\r\n",
+                sensorLogEndCount);
+        }
+        r4aRobotStop(&robot, millis());
+        return;
+    }
 
     // Read the line sensors
     seeTrack();
@@ -212,6 +226,15 @@ void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
     if ((sensorLogBuffer == nullptr)   // No buffer
         || (sensorLogBufHead == nullptr)) // No head
         return;
+
+    // Check if range-based logging is enabled (when sensorLogEndCount > 0)
+    if (sensorLogEndCount > 0) {
+        // Only log if within range [X, Y)
+        if (sensorReadingCount < sensorLogStartCount || sensorReadingCount >= sensorLogEndCount) {
+            sensorReadingCount++;  // Still increment the counter
+            return;  // But don't log
+        }
+    }
 
     // Determine the next buffer location
     logEntry = (SENSOR_LOG_ENTRY *)sensorLogBufHead;
