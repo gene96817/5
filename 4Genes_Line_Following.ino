@@ -110,8 +110,8 @@ volatile uint8_t * sensorLogBufTail = nullptr;
 uint32_t sensorReadingCount = 0;
 
 // Sensor logging range control
-uint32_t sensorLogStartCount = 500;     // Start logging at this count (X)
-uint32_t sensorLogEndCount =500000;       // Stop logging and robot at this count (Y)
+uint32_t sensorLogStartCount = 80000;     // Start logging at this count (X)
+uint32_t sensorLogEndCount = 200000;       // Stop logging and robot at this count (Y)
 
 // Function declarations
 void glfChallenge(R4A_ROBOT_CHALLENGE* object);
@@ -171,7 +171,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
 
     // Read the line sensors
     seeTrack();
-
+sensorReadingCountr
     // Check for halting condition
     if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
         if (g_trace) {
