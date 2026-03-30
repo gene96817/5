@@ -32,84 +32,84 @@ static String g_comment = "No action taken";
 static const StateAction g_stateTable[NUM_STATES] = {
 
   // PT2=0: Actions for PT1=0 to PT1=7
-  { 14, 0, "Lost the track, watch for the line" },    // PT1=0  Need a find track action
-  { 10, 120, "Recenter, too far right" },          // PT1=1
+  { 6, 0, "Lost the track, watch for the line" },    // PT1=0  Need a find track action
+  { 6, 105, "Recenter, too far right" },          // PT1=1
   { 6, 0, "Stay on track, found track again" },      // PT1=2
-  { 10, 120, "Missed right turn" },                // PT1=3
-  { 10, -90, "Recenter, too far left" },        // PT1=4
-  { 12, 30, "Re-centering from a fork" },         // PT1=5
+  { 6, 160, "Missed right turn" },                // PT1=3
+  { 6, -105, "Recenter, too far left" },        // PT1=4
+  { 6, 0, "Can't decide" },         // PT1=5
   { 6, -140, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=1: Actions for PT1=0 to PT1=7
-  { 8, 140, "Lost track, drift right" },          // PT1=0
-  { 6, 120, "Recenter, too far right" },          // PT1=1
+  { 6, 100, "Lost track, drift right" },          // PT1=0
+  { 6, 105, "Recenter, too far right" },          // PT1=1
   { 6,  0, "Steady, stay centered" },            // PT1=2
-  { 6, 120, "Missed right turn" },                // PT1=3
-  { 8, -90, "Recenter with left drift" },        // PT1=4
-  { 8, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -120, "Left turn" },                       // PT1=6
-  { 6, 120, "Halting condition?" },                 // PT1=7
+  { 6, 160, "Missed right turn" },                // PT1=3
+  { 6, -105, "Recenter with left drift" },        // PT1=4
+  { 6, -100, "Re-centering from a fork" },         // PT1=5
+  { 6, -140, "Left turn" },                       // PT1=6
+  { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=2: Actions for PT1=0 to PT1=7
   { 6, 0, "Lost track, watch of the line" },      // PT1=0
-  { 6, 120, "Recenter forward motion" },           // PT1=1
+  { 6, 105, "Recenter forward motion" },           // PT1=1
   { 6, 0, "Now centered"  },                      // PT1=2
-  { 6, 125, "Missed right turn" },                // PT1=3
-  { 8, -120, "Recenter with left drift" },        // PT1=4
-  { 8, 30, "Re-centering from a fork" },         // PT1=5
-  { 6, -125, "Left turn" },                  // PT1=6
+  { 6, 160, "Missed right turn" },                // PT1=3
+  { 6, -105, "Recenter with left drift" },        // PT1=4
+  { 6, 0, "Can't decide" },         // PT1=5
+  { 6, -140, "Left turn" },                  // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=3: Actions for PT1=0 to PT1=7
-  { 6, 140, "Lost track, backup" },              // PT1=0
-  { 8, 120, "Need more right, right turn" },          // PT1=1
+  { 6, 0, "Lost track, backup" },              // PT1=0
+  { 6, 105, "Need more right, right turn" },          // PT1=1
   { 6, 0, "Now centered" },                      // PT1=2
-  { 6, 145, "Need more right, right turn" },       // PT1=3
-  { 6, -90, "Need more right, right turn" },        // PT1=4
-  { 8, 30, "Re-centering from a fork" },         // PT1=5
+  { 6, 160, "Need more right, right turn" },       // PT1=3
+  { 6, -105, "Need more right, right turn" },        // PT1=4
+  { 6, -100, "Re-centering from a fork" },         // PT1=5
   { 6, -140, "Too much right, Left turn" },      // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=4: Actions for PT1=0 to PT1=7
-  { 8, -120, "Lost track more left" },        // PT1=0
-  { 6, 90, "Recenter forward motion" },         // PT1=1
+  { 6, 0, "Lost track more left" },        // PT1=0
+  { 6, 105, "Recenter forward motion" },         // PT1=1
   { 6, 0, "Now centered" },                   // PT1=2
-  { 6, 120, "Missed right turn" },               // PT1=3
-  { 6, -125, "Recenter with left drift" },       // PT1=4
-  { 6, 30, "Re-centering from a fork" },         // PT1=5
-  { 8, -120, "Sharp right turn" },                 // PT1=6
-  { 6, -125, "Halting condition?" },                 // PT1=7
+  { 6, 160, "Missed right turn" },               // PT1=3
+  { 6, -105, "Recenter with left drift" },       // PT1=4
+  { 6, 100, "Re-centering from a fork" },         // PT1=5
+  { 6, -140, "Sharp right turn" },                 // PT1=6
+  { 6, -0, "Halting condition?" },                 // PT1=7
 
   // PT2=5: Actions for PT1=0 toPT1=7
-  { 8, 45, "Lost track, backup" },                     // PT1=0
-  { 12, 90, "Recenter forward motion" },         // PT1=1
-  { 8, 0, "Now centered" },                    // PT1=2
-  { 10, 120, "Missed right turn" },               // PT1=3
-  { 12, -90, "Recenter with left drift" },       // PT1=4
-  { 10, 45, "Re-centering from a fork" },         // PT1=5
-  { 6, -100, "Sharp left turn" },                 // PT1=6
+  { 6, 0, "Lost track, backup" },                     // PT1=0
+  { 6, 105, "Recenter forward motion" },         // PT1=1
+  { 6, 0, "Now centered" },                    // PT1=2
+  { 6, 160, "Missed right turn" },               // PT1=3
+  { 6, -105, "Recenter with left drift" },       // PT1=4
+  { 6, 0, "Can't decide" },         // PT1=5
+  { 6, - 140, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=6: Special halt detection states. PT1=0..6 are false detections, PT1=7 is the actual stop.
   { 6, 0, "Lost track, backup" },                // PT1=0
-  { 8, 90, "Over corrected, right to center car" },    // PT1=1
+  { 6, 105, "Over corrected, right to center car" },    // PT1=1
   { 6, 0, "Now centered"  },                          // PT1=2
-  { 8, 120, "Too much left, turn right" },             // PT1=3
-  { 6, -125, "Not enough left, turn left" },            // PT1=4
-  { 8, 30, "False detection of halt, keep going" },    // PT1=5
-  { 6, -125, "Left turn" },                            // PT1=6
-  { 6, -120, "Incomplete left turn, more left turn" },     // PT1=7
+  { 6, 160, "Too much left, turn right" },             // PT1=3
+  { 6, -105, "Not enough left, turn left" },            // PT1=4
+  { 6, 100, "False detection of halt, keep going" },    // PT1=5
+  { 6, -140, "Left turn" },                            // PT1=6
+  { 6, -0, "Incomplete left turn, more left turn" },     // PT1=7
 
   // PT2=7: Actions for PT1=0 to PT1=7
-  { 8, 140, "Lost track, false error? " },               // PT1=0
-  { 18, 90, "Recenter forward motion" },          // PT1=1
-  { 10, 0, "Now centered" },                     // PT1=2
-  { 18, 120, "Missed right turn" },                // PT1=3
-  { 18, -90, "Recenter with left drift" },        // PT1=4
-  { 12, 30, "Re-centering from a fork" },         // PT1=5
-  { 8, -120, "Sharp left turn" },                 // PT1=6
-  { 8, 0, "Halting condition?" },                 // PT1=7
+  { 6, 0, "Lost track, false error? " },               // PT1=0
+  { 6, 105, "Recenter forward motion" },          // PT1=1
+  { 6, 0, "Now centered" },                     // PT1=2
+  { 6, 160, "Missed right turn" },                // PT1=3
+  { 6, -105, "Recenter with left drift" },        // PT1=4
+  { 6, 0, "Cant decide" },         // PT1=5
+  { 6, -140, "Sharp left turn" },                 // PT1=6
+  { 6, 0, "Halting condition?" },                 // PT1=7
 
 };
 
@@ -122,13 +122,26 @@ void executeAction() {
     const StateAction* action = &g_stateTable[stateIndex];
 
     // Extract speed, direction, and comment from the action
+    // this is the normal table values, which may be overridden by turning conditions below
     g_speed = action->speed; // Use the speed directly from the action
     g_direction = action->direction;
     g_comment = action->comment; //Update the global comment
 
+    //override table for turns in progress
+    if (turningCW) {
+        g_direction = 140;
+        g_comment = "Turning CW";
+        DEBUG_PRINTF("Turning %s\r\n", "CW");
+    } else if (turningCCW) {
+        g_direction = -140;
+        g_comment = "Turning CCW";
+        DEBUG_PRINTF("Turning %s\r\n", "CCW");
+    }
+
     // Call motor control function
     SetMotor(g_speed, g_direction, g_comment);
 }
+
 
 
 // Process state with latching logic - returns the stateIndex to use
@@ -154,7 +167,8 @@ int processState(int PT1, int PT2) {
         stateIndex = Latched0StateIndex;
     }
 
-    // Debug/tracing output
+
+    // Debug/tracing output -- default is no trace
     if (g_trace) {
         char traceMsg[200];
         sprintf(traceMsg,

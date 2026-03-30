@@ -134,7 +134,7 @@ void blfStart(Print * display)
     {
         blfChallenge,
         blfInit,
-        blfStart,
+        (R4A_ROBOT_CHALLENGE_START)blfStart,
         blfStop,
 
         "Basic Line Following",             // _name

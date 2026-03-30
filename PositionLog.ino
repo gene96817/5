@@ -1,195 +1,410 @@
 //
-// Created by Eugene Chang on 10/15/25.
+// Created by Eugene Chang on 04/06/26.
+// Ring buffer implementation for Position logging
 //
+
 #include "PositionLog.h"
-#include <algorithm>  // for std::min
+// Use GCC atomic builtins for a lightweight spinlock (no FreeRTOS dependency)
 
 //****************************************
-// Position log type for LOG_TYPE enum
-// This does the debug log collection and printing
+// Ring Buffer Configuration
 //****************************************
-#define LOG_TYPE_POSITION 1
+#define LogSize 600
 
 //****************************************
-// External declarations from Log.ino
+// Ring Buffer Structure
 //****************************************
-extern Print * logPrint;
-extern uint8_t * logBuffer;
-extern volatile uint8_t * logBufHead;
-extern volatile uint8_t * logBufTail;
-extern const size_t logBufferSize;
-extern uint32_t logStartUsec;
+struct PositionLogBuffer {
+    uint32_t runtime;
+    uint32_t entryCount;
+    uint8_t position;
+};
 
-// Forward declaration of LOG_ENTRY structure from Log.ino
-// Global instance definition
-PositionLog positionLog;
-int position_counter = 0;
+//****************************************
+// Ring Buffer Variables
+//****************************************
+PositionLogBuffer PositionLog[LogSize];
+volatile int headPointer = 0;  // Points to position for storing next entry
+volatile int tailPointer = 0;  // Points to position of oldest valid entry
+volatile bool bufferFull = false;
+volatile int positionCounter = 0;  // Global position counter
 
-bool PositionLog::isEmpty() const {
-    return !isFull && (writeIndex == readIndex);
+// portMUX spinlock to protect headPointer/tailPointer and buffer state across cores/tasks
+static portMUX_TYPE positionLogMux = portMUX_INITIALIZER_UNLOCKED;
+
+//****************************************
+// Trigger Variables
+// Set Trigger before a problem spot
+// Set TriggerDelay to wait for robot to pass the problem spot for N readings and then dump the buffer
+//****************************************
+volatile bool Trigger = false;      // Trigger is set in 1seeTrack.ino
+int TriggerSensitivity = 3;        // number of sequential 7s to trigger
+volatile int TriggerDelay = 0;  // Number of entries to wait before dump (0 to LogSize)
+volatile int TriggerCounter = 0;  // Count entries since trigger was set
+                                  // Dump buffer with TriggerDelay = TriggerCounter
+volatile int TriggerPrintedTotal = 0;  // Cumulative count of entries printed across multiple dump calls
+volatile bool DebugMsgFlag = false;
+volatile char DebugMsg[100] = "";
+
+//****************************************
+// Initialize ring buffer
+//****************************************
+void glfPositionLogInit() {
+    headPointer = 0;
+    tailPointer = 0;
+    bufferFull = false;
+    PositionLog[0].runtime = 0;
+    PositionLog[0].entryCount = 0;
+    PositionLog[0].position = 0;
+    Trigger = false;
+    TriggerDelay = 0;
+    TriggerCounter = 0;
+    TriggerPrintedTotal = 0;
+
+    // Ensure portMUX is in unlocked state (initializer already does this)
+    // no runtime init required
 }
 
-size_t PositionLog::size() const {
-    if (isFull) return BUFFER_SIZE;
-    return (writeIndex >= readIndex)? writeIndex - readIndex : BUFFER_SIZE - (readIndex - writeIndex);
-}
+//****************************************
+// Set trigger for delayed dump
+//****************************************
+bool setPositionLogTrigger(int delay, bool force) {
+    bool triggerAlreadySet = false;
+    int currentDelay = 0;
 
-// Initialize the log buffer
-bool glfPositionLogInit( )
-{
-    // Attempt to allocate the log buffer
-    if (logBuffer == nullptr)
-        logBuffer = (uint8_t *)r4aMalloc(logBufferSize, "Log Buffer");
+    // Check trigger state under lock
+    portENTER_CRITICAL(&positionLogMux);
+    triggerAlreadySet = Trigger;
+    currentDelay = TriggerDelay;
+    portEXIT_CRITICAL(&positionLogMux);
 
-    logBufTail = logBuffer;
-	logBufHead = logBuffer;
-	if (logBuffer)
-        memset(logBuffer, 0, logBufferSize);
-    return (logBuffer != nullptr);
-}
-
-//*********************************************************************
-// Log the position data (PT0 and position_counter)
-void glfLogPositionData(uint8_t PT0, uint32_t posCounter)
-{
-    PositionLogEntry * logEntry;
-    PositionLogEntry * logNext;
-
-    // Verify that logging is running
-    if ((logPrint == nullptr)       // Not logging
-        || (logBuffer == nullptr)   // No buffer
-        || (logBufHead == nullptr)) // No head
-        return;
-
-    // Determine the next buffer location
-    logEntry = (PositionLogEntry *)logBufHead;
-    logNext = (PositionLogEntry *)((uint8_t *)logEntry + sizeof(PositionLogEntry));
-    if (logNext >= (PositionLogEntry *)&logBuffer[logBufferSize])
-        logNext = (PositionLogEntry *)logBuffer;
-
-    // Verify that there is space in the buffer
-    if (logNext == (PositionLogEntry *)logBufTail)  // Buffer full
-    {
-        getSerialPort->printf("ERROR: Position log buffer full!\r\n");
-        return;
-    }
-
-    // Add an entry to the log buffer
-    logEntry->sequenceNumber = posCounter;
-    logEntry->position = PT0;  // sizeof(LOG_ENTRY) = 16 = 2^4
-
-    // Insert this entry into the log buffer
-    logBufHead = (uint8_t *)logNext;
-}
-
-//*********************************************************************
-// Display the position log entries (newest to oldest)
-bool glfLogPositionPrint(PositionLogEntry * logEntry, PositionLogEntry * logNext)
-{
-    static uint8_t tempBuffer[40];
-    static uint32_t tempLoopCount[40];
-    static int entryCount = 0;
-
-    // Collect entries into temporary buffer
-    tempBuffer[entryCount] = logEntry->position;
-    tempLoopCount[entryCount] = logEntry->sequenceNumber;
-
-    entryCount++;
-
-    // Remove this entry from the log buffer
-    logBufTail = (uint8_t *)logNext;
-
-    // After 40 entries, print in reverse order (newest to oldest)
-    if (entryCount >= 40)
-    {
-        // Print header with the newest sequence number
-        logPrint->printf("Position Trace: %lu ", tempLoopCount[entryCount - 1] );
-
-        // Print positions from newest to oldest (reverse order)
-        for (int i = entryCount - 1; i >= 0; i--)
-        {
-            logPrint->printf(" %d", tempBuffer[i]);
-        }
-
-        logPrint->printf("\r\n");
-        entryCount = 0;
-        // return false here to allow exit after a line of trace log XXXX
+    // If a trigger is already active, ignore repeated requests unless 'force' is true.
+    if (triggerAlreadySet && !force) {
+        // Defer printing to Core 0: set DebugMsg and flag for printing there
+        snprintf((char*)DebugMsg, sizeof(DebugMsg), "PositionLog: trigger already set (delay=%d), ignoring new trigger\r\n", currentDelay);
+        DebugMsgFlag = true;
         return false;
     }
 
-    // Successfully output the data
+    // Clamp delay to valid range
+    if (delay < 0)
+        delay = 0;
+    if (delay > LogSize)
+        delay = LogSize;
+
+    portENTER_CRITICAL(&positionLogMux);
+    Trigger = true;
+    TriggerDelay = delay;    // number of positions to dump after trigger
+    TriggerCounter = 0;      // start counting positions until a dump
+    portEXIT_CRITICAL(&positionLogMux);
     return true;
 }
 
-bool glfPositionlogPrintEntry()
-{
-    PositionLogEntry * logEntry;
-    PositionLogEntry * logNext;
-
-    // Verify that logging is enabled
-    if ((logPrint == nullptr)           // No output device
-        || (logBuffer == nullptr)       // No buffer
-        || (logBufHead == nullptr)      // No head
-        || (logBufTail == nullptr))     // No tail
-    {
-        return false;
-    }
-
-    // Determine if the buffer is empty
-    if (logBufHead == logBufTail)   // Empty list
-        return false;
-
-    // Compute the location of the next log entry
-    logEntry = (PositionLogEntry *)logBufTail;
-    logNext = logEntry + 1;
-    if (logNext >= (PositionLogEntry *)&logBuffer[logBufferSize])
-        logNext = (PositionLogEntry *)logBuffer;
-
-    // Print the log entry
-    return glfLogPositionPrint(logEntry, logNext);
+//****************************************
+// Cancel/reset trigger
+//****************************************
+void cancelPositionLogTrigger() {
+    portENTER_CRITICAL(&positionLogMux);
+    Trigger = false;
+    TriggerCounter = 0;
+    tailPointer = headPointer;
+    portEXIT_CRITICAL(&positionLogMux);
 }
 
-// get index for entry N positions from the head (most recent)
-size_t PositionLog::getIndexNBack(size_t n) const {
-    if (n >= BUFFER_SIZE) {
-        n = BUFFER_SIZE - 1;  // Clamp to maximum available
+//****************************************
+// Trigger handling
+// TriggerCounter advances exactly when a new position is logged (in glfLogPositionData).
+//****************************************
+
+//****************************************
+// Dump buffer (print all entries, oldest to newest)
+// This should run in Core 0;
+//****************************************
+// Print up to TriggerDelay entries starting at tailPointer. Returns the
+// number of entries actually printed.
+int dumpPositionLogBuffer() {
+    // Trigger is set
+    // dumpPositionLogBuffer assumes TriggerDelay contains the number of entries to print
+
+    // Calculate number of entries to print
+    int toPrint = TriggerDelay;
+
+    // Snapshot available entries under the lock to avoid races with logging
+    int available = 0;
+    int startIndex = 0;
+    portENTER_CRITICAL(&positionLogMux);
+    if (bufferFull) {
+        available = LogSize;
+    } else {
+        if (headPointer >= tailPointer)
+            available = headPointer - tailPointer;
+        else
+            available = LogSize - tailPointer + headPointer;
     }
-    // Handle wraparound using modulo arithmetic
-    return (writeIndex + BUFFER_SIZE - n - 1) % BUFFER_SIZE;
+    startIndex = tailPointer;
+    portEXIT_CRITICAL(&positionLogMux);
+
+    // Clamp toPrint to the number of available entries
+    if (toPrint > available)
+        toPrint = available;
+
+    // If nothing to print, exit
+    if (toPrint <= 0) {
+        return 0;
+    }
+
+    // Print in lines of 40 entries
+    for (int i = 0; i < toPrint; i += 40) {
+        int lineCount = (toPrint - i < 40) ? toPrint - i: 40;
+
+        // Print the runtime of the first entry in this line
+        // Print the entryCount of the first entry in this line
+        int firstIndex = (startIndex + i) % LogSize;
+        DEBUG_PRINTF("Time: %lu ms ", PositionLog[firstIndex].runtime);
+        DEBUG_PRINTF("Seq: %lu ", PositionLog[firstIndex].entryCount);
+
+        // Print 40 positions (or remaining if less than 40)
+        for (int j = 0; j < lineCount; j++) {
+            int index = (startIndex + i + j) % LogSize;
+            DEBUG_PRINTF(" %d", PositionLog[index].position);
+        }
+        DEBUG_PRINTF("\r\n");
+    }
+
+    // Update tailPointer and clear bufferFull if we removed entries
+    portENTER_CRITICAL(&positionLogMux);
+    tailPointer = (tailPointer + toPrint) % LogSize;
+    // After removing entries the buffer cannot be full
+    bufferFull = false;
+    portEXIT_CRITICAL(&positionLogMux);
+
+    return toPrint;
+
+
 }
 
-//returns an array entries of length n
-// the elements are the most recent n positions
-size_t PositionLog::getRecentEntries(PositionLogEntry* entries, size_t n) {
-    if (isEmpty() || n == 0) return 0;
+//****************************************
+// Dump entire current buffer contents (oldest to newest)
+// This prints all entries currently stored in the ring buffer and
+// advances tailPointer to headPointer (emptying the buffer).
+// Uses portMUX to protect pointer reads/updates.
+//****************************************
+void dumpPositionLogContents() {
+    int startIndex;
+    int toPrint = 0;
 
-    size_t available = size();
-    size_t count = std::min(n, available);
-
-    for (size_t i = 0; i < count; i++) {
-        size_t idx = getIndexNBack(i);
-        entries[i] = buffer[idx];
+    // Protect reading head/tail/bufferFull
+    portENTER_CRITICAL(&positionLogMux);
+    if (bufferFull) {
+        toPrint = LogSize;
+    } else {
+        if (headPointer >= tailPointer)
+            toPrint = headPointer - tailPointer;
+        else
+            toPrint = LogSize - tailPointer + headPointer;
     }
-    return count;
-}
+    startIndex = tailPointer;
+    portEXIT_CRITICAL(&positionLogMux);
 
-void PositionLog::printDebugEntries(Print & output, size_t n) {
-    if (isEmpty() || n == 0) {
-        output.println("Buffer is empty or zero entries requested");
+    // Nothing to print
+    if (toPrint <= 0) {
+        DEBUG_PRINTF("PositionLog: no entries to dump %lu ms\r\n", glfRunTime);
         return;
+    }
+
+    // Print in lines of 40 entries
+    for (int i = 0; i < toPrint; i += 40) {
+        int lineCount = (toPrint - i < 40) ? toPrint - i : 40;
+
+        int firstIndex = (startIndex + i) % LogSize;
+        DEBUG_PRINTF("Time: %lu ms ", PositionLog[firstIndex].runtime);
+        DEBUG_PRINTF("Seq: %lu ", PositionLog[firstIndex].entryCount);
+
+        for (int j = 0; j < lineCount; j++) {
+            int index = (startIndex + i + j) % LogSize;
+            DEBUG_PRINTF(" %d", PositionLog[index].position);
+        }
+        DEBUG_PRINTF("\r\n");
+    }
+
+    // Advance tailPointer to headPointer and clear bufferFull
+    portENTER_CRITICAL(&positionLogMux);
+    tailPointer = headPointer;
+    bufferFull = false;
+    portEXIT_CRITICAL(&positionLogMux);
+}
+
+//****************************************
+// Add entry to ring buffer
+//****************************************
+void glfLogPositionData(uint32_t positionCounter, uint8_t PT0) {
+    // Validate entry count outside critical section for debugging
+    uint32_t prevEntryCount = 0;
+    bool countError = false;
+
+    portENTER_CRITICAL(&positionLogMux);
+
+    // Check if this is not the first entry
+    if (headPointer != 0 || bufferFull) {
+        // Get previous entry index
+        int prevIndex = (headPointer - 1 + LogSize) % LogSize;
+        prevEntryCount = PositionLog[prevIndex].entryCount;
+        // Check for error but don't print inside critical section
+        countError = (positionCounter != prevEntryCount + 1);
+    }
+
+    // Store the new entry
+    PositionLog[headPointer].runtime = glfRunTime;
+    PositionLog[headPointer].entryCount = positionCounter;
+    PositionLog[headPointer].position = PT0;
+
+    DEBUG_PRINTF("PositionLog: %lu ms %lu Seq %lu %d\r\n", glfRunTime, positionCounter, prevEntryCount, PT0);
+
+    // Save old pointers for validation
+    int oldHeadPointer = headPointer;
+
+    // Advance head pointer and update tail pointer if buffer is full.
+    headPointer = (headPointer + 1) % LogSize;
+
+    // If buffer is full, advance tail pointer
+    if (bufferFull) {
+        tailPointer = headPointer;
+    }
+
+    // Check if buffer became full
+    if (headPointer == tailPointer && !bufferFull) {
+        bufferFull = true;
+    }
+
+    // Validate pointer updates
+    int expectedHeadPointer = (oldHeadPointer + 1) % LogSize;
+    bool headError = (headPointer != expectedHeadPointer);
+    bool tailError = (bufferFull && tailPointer != headPointer);
+
+    portEXIT_CRITICAL(&positionLogMux);
+     //was getSerialPort->printf, but that can cause issues if called from an ISR or if the serial port is not thread-safe.
+     //Instead, we set a debug message and flag for printing in the main loop on Core 0.
+
+    // Print entry count error outside critical section
+    if (countError) {     //was getSerialPort->printf, but that can cause issues if called from an ISR or if the serial port is not thread-safe. Instead, we set a debug message and flag for printing in the main loop on Core 0.
+        DEBUG_PRINTF("entryCount error, previous entry %lu now count %lu and new entry %u\r\n",
+                              prevEntryCount, positionCounter, PT0);
+    }
+
+    // Print validation errors outside critical section to avoid holding spinlock during slow printf
+    if (headError) {
+        DEBUG_PRINTF("Pointer validation error: headPointer=%d, expected=%d\r\n",
+                              headPointer, expectedHeadPointer);
+    }
+    if (tailError) {
+        DEBUG_PRINTF("Pointer validation error: buffer full but tailPointer=%d, headPointer=%d\r\n",
+                              tailPointer, headPointer);
+    }
+
+    // Advance TriggerCounter only when Trigger is active. The actual test and
+    // printing/dump will be performed on Core 0 by calling
+    // handlePositionLogCore0() from the Core 0 loop. This keeps logging fast
+    // on Core 1 and moves slow printing operations to Core 0.
+    // Use a brief critical section to atomically check and update trigger state
+    portENTER_CRITICAL(&positionLogMux);
+    if (Trigger) {
+        TriggerCounter = TriggerCounter + 1;
+    }
+    portEXIT_CRITICAL(&positionLogMux);
+}
+
+//****************************************
+// Simple test routine to exercise the position log trigger/dump
+// Call testPositionLogRoutine(n) from setup() or serial command to run.
+//****************************************
+void testPositionLogRoutine(int entries) {
+    getSerialPort->printf("Starting PositionLog test: %d entries\r\n", entries);
+    // Reset state and set trigger
+    cancelPositionLogTrigger();
+    bool ok = setPositionLogTrigger(entries);
+    if (!ok) {
+        getSerialPort->printf("PositionLog: unable to set trigger (already active, delay=%d)\r\n", TriggerDelay);
+    }
+
+    for (int i = 0; i < entries; i++) {
+        // Use a small delay to let other tasks run; also mimics real sampling cadence
+        glfLogPositionData(i + 1, (uint8_t)(i & 0xFF));
+        delay(1);
+    }
+
+    getSerialPort->printf("PositionLog test finished\r\n");
+}
+
+// Force trigger helper: overwrites any existing trigger
+bool forcePositionLogTrigger(int delay) {
+    return setPositionLogTrigger(delay, true);
+}
+
+// This function is intended to be called from Core 0 (for example from
+// loopCore0()). It checks the trigger state and performs the actual
+// dump/printing when TriggerCounter reaches TriggerDelay. The printed count
+// accumulates across multiple dump calls. When the buffer is exhausted but
+// the cumulative total has not yet reached TriggerDelay, a waiting message
+// is printed. The challenge is stopped only after the cumulative total
+// reaches TriggerDelay.
+void handlePositionLogCore0() {
+    int counterSnapshot;
+    int delaySnapshot;
+    bool triggerActive;
+
+    // Snapshot trigger values under lock
+    portENTER_CRITICAL(&positionLogMux);
+    triggerActive = Trigger;
+    counterSnapshot = TriggerCounter;
+    delaySnapshot = TriggerDelay;
+    portEXIT_CRITICAL(&positionLogMux);
+
+    if (!triggerActive) return;
+
+    if (counterSnapshot >= delaySnapshot) {
+        // Perform the dump on Core 0
+        int printed = dumpPositionLogBuffer();
+
+        // Accumulate the printed count (protected by mutex)
+        portENTER_CRITICAL(&positionLogMux);
+        TriggerPrintedTotal += printed;
+        int cumulativeTotal = TriggerPrintedTotal;
+        portEXIT_CRITICAL(&positionLogMux);
+
+        if (printed > 0) {
+            getSerialPort->printf("PositionLog: dumped %d entries (cumulative: %d/%d)\r\n",
+                                  printed, cumulativeTotal, delaySnapshot);
+            DEBUG_PRINTF("PositionLog: dumped %d entries (cumulative: %d/%d)\r\n",)
+        } else {
+            getSerialPort->printf("PositionLog: buffer empty, no entries to dump\r\n");
+            DEBUG_PRINTF("PositionLog: buffer empty, no entries to dump\r\n");
+
         }
 
-    PositionLogEntry* entries = new PositionLogEntry[n];
-    size_t count = getRecentEntries(entries, n);
-
-    // Print most recent sequence number
-    output.printf("Position Log  %lu  ", entries[0].sequenceNumber);
-
-    // Print position values (newest to oldest)
-    for (size_t i = 0; i < count; i++) {
-        output.printf("%d ", entries[i].position);
+        // Check if cumulative total has reached the target
+        if (cumulativeTotal >= delaySnapshot) {
+            // We've printed enough entries cumulatively; clear trigger and stop challenge
+            portENTER_CRITICAL(&positionLogMux);
+            Trigger = false;
+            TriggerCounter = 0;
+            TriggerPrintedTotal = 0;
+            portEXIT_CRITICAL(&positionLogMux);
+            challengeStop();
+            return;
+        } else {
+            // Printed some entries but not enough cumulatively.
+            // Reset counter and keep trigger active so position logging continues.
+            portENTER_CRITICAL(&positionLogMux);
+            TriggerCounter = 0;
+            portEXIT_CRITICAL(&positionLogMux);
+            int remaining = delaySnapshot - cumulativeTotal;
+            getSerialPort->printf("Waiting for %d more entries\r\n", remaining);
+            DEBUG_PRINTF("Waiting for %d more entries\r\n", remaining);
+        }
+    } else {
+        // Not yet reached the trigger count threshold
+        getSerialPort->printf("Waiting for %d more entries\r\n", delaySnapshot - counterSnapshot);
+        DEBUG_PRINTF("Waiting for %d more entries\r\n", delaySnapshot - counterSnapshot);
     }
-    output.println();
-
-    delete[] entries;
 }
+

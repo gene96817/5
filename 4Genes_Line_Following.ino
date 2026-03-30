@@ -111,7 +111,7 @@ uint32_t sensorReadingCount = 0;
 
 // Sensor logging range control
 uint32_t sensorLogStartCount = 80000;     // Start logging at this count (X)
-uint32_t sensorLogEndCount = 200000;       // Stop logging and robot at this count (Y)
+uint32_t sensorLogEndCount = 1500000;       // Stop logging and robot at this count (Y)
 
 // Function declarations
 void glfChallenge(R4A_ROBOT_CHALLENGE* object);
@@ -129,7 +129,7 @@ void menuGlfStart(const struct _R4A_MENU_ENTRY* menuEntry, const char* command, 
 //****************************************
 
 uint32_t glfRunTime  = 0;         // Record the run time in milliseconds
-uint32_t glfStartTime = 0;         // Time glf starts
+uint32_t glfStartTime = millis();         // Time glf starts
 
 
 // control how many logged positions to print
@@ -159,25 +159,18 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     uint32_t currentMsec = millis();
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
-    // Check if sensor logging range limit reached
-    if (sensorLogEndCount > 0 && sensorReadingCount >= sensorLogEndCount) {
-        if (g_trace) {
-            getSerialPort->printf("***** Sensor logging reached end count %lu, stopping robot.\r\n",
-                sensorLogEndCount);
-        }
-        r4aRobotStop(&robot, millis());
-        return;
-    }
+
 
     // Read the line sensors
     seeTrack();
-sensorReadingCountr
+
     // Check for halting condition
     if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
         if (g_trace) {
-            getSerialPort->printf("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
+            DEBUG_PRINTF("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
                 PT1, PT2, PT3, PT4, PT5, PT6);
         }
+
         r4aRobotStop(&robot, millis());
         return;
     }
@@ -226,15 +219,6 @@ void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
     if ((sensorLogBuffer == nullptr)   // No buffer
         || (sensorLogBufHead == nullptr)) // No head
         return;
-
-    // Check if range-based logging is enabled (when sensorLogEndCount > 0)
-    if (sensorLogEndCount > 0) {
-        // Only log if within range [X, Y)
-        if (sensorReadingCount < sensorLogStartCount || sensorReadingCount >= sensorLogEndCount) {
-            sensorReadingCount++;  // Still increment the counter
-            return;  // But don't log
-        }
-    }
 
     // Determine the next buffer location
     logEntry = (SENSOR_LOG_ENTRY *)sensorLogBufHead;
@@ -335,31 +319,6 @@ void sensorLogPrintBlock(size_t blockLength)
 
     // Print the first position index
     getSerialPort->printf("%lu ", logEntry->_microSec);
-
-    // Print blockLength positions
-    currentEntry = logEntry;
-    for (size_t i = 0; i < blockLength; i++) {
-        // Check if we've caught up to head (no more entries)
-        if ((uint8_t*)currentEntry == sensorLogBufHead)
-            break;
-
-        getSerialPort->printf("%d ", currentEntry->_sensorValue);
-
-        // Move to next entry
-        SENSOR_LOG_ENTRY * nextEntry;
-        if (currentEntry->_pow2Length)
-            nextEntry = (SENSOR_LOG_ENTRY *)((uint8_t *)currentEntry + (1 << currentEntry->_pow2Length));
-        else
-            nextEntry = currentEntry;
-        if (nextEntry >= (SENSOR_LOG_ENTRY *)&sensorLogBuffer[sensorLogBufferSize])
-            nextEntry = (SENSOR_LOG_ENTRY *)sensorLogBuffer;
-
-        // Advance tail to remove this entry from buffer
-        sensorLogBufTail = (uint8_t *)nextEntry;
-        currentEntry = nextEntry;
-    }
-
-    getSerialPort->println();
 }
 
 //*********************************************************************
@@ -427,12 +386,9 @@ void glfStart(Print * display)
 void glfStart(R4A_ROBOT_CHALLENGE * object)
 {
     challengeStart();
-    positionLog.reset();
-    lastStripTime = millis();
-}
+    positionCounter = 0;
 
-//*********************************************************************
-// Start the line following
+}
 void glfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry,
                   const char * command,
                   Print * display)
@@ -446,9 +402,11 @@ void glfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry,
 void glfStop(R4A_ROBOT_CHALLENGE * object)
 {
     // flush log printing before stopping
-    #if GLF_ENABLE_POSITION_LOG_PRINTING
-    positionLog.printDebugEntries(*getSerialPort, positions_to_print);
-    #endif
+    // Preserve the previous behavior: perform an unconditional dump when
+    // the challenge stops (controlled by compile-time flag).
+#if GLF_ENABLE_POSITION_LOG_PRINTING
+    dumpPositionLogBuffer();
+#endif
 
     challengeStop();
 }

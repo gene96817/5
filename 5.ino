@@ -90,6 +90,15 @@
   loops).  State variables may be used to indicate what to do on the next
   time through the routine.
 
+  Simple circular buffer for printing
+debugQueuePush() - Adds messages from any core
+debugQueuePrint() - Prints from Core 0 loop
+DEBUG_PRINTF() - Macro that works like printf
+
+Same format as printf
+DEBUG_PRINTF("Turning %s\r\n", "CW");
+DEBUG_PRINTF("Speed=%d, Dir=%d\r\n", speed, direction);
+
 **********************************************************************/
 
 //****************************************
@@ -170,7 +179,7 @@ void listClients(const R4A_MENU_ENTRY * menuEntry, const char * command, Print *
 void serverInfo(const R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void ulfStartMenu(const struct _R4A_MENU_ENTRY * menuEntry, const char * command, Print * display);
 void logLineSensorData(uint32_t currentUsec, uint8_t state, uint8_t pow2Length);
-void glfLogPositionData(uint8_t PT0, uint32_t posCounter);
+void glfLogPositionData(uint32_t posCounter, uint8_t PT0);
 bool logInit(const char ** stateTable, uint8_t stopState, const char * const * sensorTable, uint8_t sensorMask);
 void blfStop(R4A_ROBOT_CHALLENGE * object);
 void ulfStop(R4A_ROBOT_CHALLENGE * object);
@@ -233,6 +242,11 @@ int16_t robotRightSpeed;
 Print * logPrint;       // Network connection for logging
 Print * getSerialPort = &Serial;  // Public serial/telnet port pointer
 
+// Debug circular buffer for Core 0 printing
+DebugMessage debugMessages[DEBUG_QUEUE_SIZE];
+volatile int debugHead = 0;
+volatile int debugTail = 0;
+
 #define LOG_LINE_SENSOR_DATA_POW2LENGTH     4
 
 //****************************************
@@ -258,6 +272,8 @@ uint32_t loopsCore1;
 extern const R4A_MENU_TABLE menuTable[];
 extern const int menuTableEntries;
 extern const int menuTableIndexMax;
+extern volatile bool DebugMsgFlag;  // Debug message flag from PositionLog
+extern volatile char DebugMsg[100];  // Debug message buffer from PositionLog
 
 //****************************************
 // Motor support
@@ -561,6 +577,26 @@ void loop()
 }
 
 //*********************************************************************
+// Push message to debug queue (called from any core)
+void debugQueuePush(const char* msg) {
+    int next = (debugHead + 1) % DEBUG_QUEUE_SIZE;
+    if (next != debugTail) {  // Check if queue is not full
+        strncpy(debugMessages[debugHead].msg, msg, MAX_DEBUG_MSG_LEN - 1);
+        debugMessages[debugHead].msg[MAX_DEBUG_MSG_LEN - 1] = '\0';
+        debugHead = next;
+    }
+}
+
+//*********************************************************************
+// Print debug messages from queue (called from Core 0)
+void debugQueuePrint() {
+    while (debugTail != debugHead) {
+        getSerialPort->println(debugMessages[debugTail].msg);
+        debugTail = (debugTail + 1) % DEBUG_QUEUE_SIZE;
+    }
+}
+
+//*********************************************************************
 // Setup for core 0
 void setupCore0(void *parameter)
 {
@@ -626,6 +662,11 @@ void setupCore0(void *parameter)
 
 //*********************************************************************
 // Idle loop for core 0 the application
+//**************************
+// add call to position log printing here
+
+
+
 void loopCore0()
 {
     uint32_t currentMsec;
@@ -677,14 +718,6 @@ void loopCore0()
         log_d("telnet.update");
         telnet.update(telnetEnable, r4aWifiStationOnline);
 
-        // Output the debug log data
-        #if GLF_ENABLE_POSITION_LOG_PRINTING
-        while (glfPositionlogPrintEntry());
-        // need to receive false to pass this section allow other code to run.
-        #endif
-
-
-
         // Update the web server
         log_d("r4aWebServerUpdate");
         r4aWebServerUpdate(&webServer, r4aWifiStationOnline && webServerEnable);
@@ -726,6 +759,19 @@ void loopCore0()
         // Set the next loop index
         loopIndex = (loopIndex + 1) % LOOP_CORE_0_TIME_ENTRIES;
     }
+
+    // Print debug messages from queue
+    debugQueuePrint();
+
+    // Print debug message (do not perform dumps here; dumps are controlled by Trigger)
+    if (DebugMsgFlag) {
+        Serial.println((char*)DebugMsg);
+        DebugMsgFlag = false; // clear after printing to avoid repeated prints
+
+    // Handle position-log trigger/dump on Core 0 (printing and dump must run here)
+    handlePositionLogCore0();
+    }
+
 
     // Update the loop time
     loopEndTimeUsec = endUsec;

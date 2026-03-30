@@ -7,51 +7,34 @@
 
 #include <Arduino.h>
 
-extern int position_counter;
+extern volatile int positionCounter;
 extern uint32_t glfRunTime;
 
-// Function declaration
-void processPositionLogging(uint32_t positions_to_print, bool force = false);
+// Position log API
+void glfPositionLogInit();
+bool setPositionLogTrigger(int delay, bool force = false);
+void cancelPositionLogTrigger();
+// Print up to TriggerDelay entries (used by Core 0). Returns the number printed.
+int dumpPositionLogBuffer();
+void dumpPositionLogContents();
+void glfLogPositionData(uint32_t positionCounter, uint8_t PT0);
+// Called from Core 0 loop to handle trigger counting and perform dumps/printing
+void handlePositionLogCore0();
+void testPositionLogRoutine(int entries);
+extern volatile int headPointer;
+extern volatile int tailPointer;
+extern volatile bool Trigger;
+extern volatile int TriggerDelay;
+extern volatile int TriggerCounter;
+extern volatile int TriggerPrintedTotal;  // Cumulative count of entries printed across multiple dump calls
+extern int TriggerSensitivity;  // number of sequential 7s to trigger
+extern volatile bool DebugMsgFlag;
+extern volatile char DebugMsg[100];
+// External serial port pointer (declared in 5.ino)
+extern Print * getSerialPort;
+// Force trigger helper: overwrites any existing trigger
+bool forcePositionLogTrigger(int delay);
 
-// Define the entry structure
-struct PositionLogEntry {
-    uint32_t sequenceNumber;
-    uint8_t position;
-};
-
-class PositionLog {
-private:
-    static constexpr size_t BUFFER_SIZE = 100;
-    PositionLogEntry buffer[BUFFER_SIZE];
-    size_t writeIndex = 0;
-    size_t readIndex = 0;
-    uint32_t currentSequence = 0;
-    bool isFull = false;
-
-    size_t getIndexNBack(size_t n) const;
-
-public:
-    PositionLog() = default;
-
-    bool isEmpty() const;
-    size_t size() const;
-    void push(uint8_t position);
-    size_t getRecentEntries(PositionLogEntry* entries, size_t n);
-    void printRecentEntriesTable(Print& output, size_t n, size_t entriesPerRow);
-    void printRecentPositions(Print& output, size_t n);
-    void dumpLog(Print& output, size_t n, size_t entriesPerRow);
-    void reset(){
-        writeIndex = 0;
-        readIndex = 0;
-        currentSequence = 0;
-        isFull = false;
-        position_counter = 0;
-        }
-    void printDebugEntries(Print& output, size_t n);
-   };
-    extern PositionLog positionLog;  // Declaration of the global instance
-
-
-#endif // POSITION_LOG_H
+#endif // POSITIONLOG_H
 
 
