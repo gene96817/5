@@ -159,7 +159,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     uint32_t currentMsec = millis();
     glfRunTime = currentMsec - glfStartTime;  // Update the global runtime
 
-
+     // DEBUG_PRINTF("glfChallenge called %d.\r\n",xPortGetCoreID());
 
     // Read the line sensors
     seeTrack();
@@ -211,6 +211,8 @@ bool sensorLogInit()
 // Log sensor reading data
 void glfLogSensorData(uint32_t readCount, uint8_t sensorValue)
 {
+    DEBUG_PRINTF("glfLogSensorData called.\r\n"	);
+
     SENSOR_LOG_ENTRY * logEntry;
     SENSOR_LOG_ENTRY * logNext;
     uint8_t pow2Length = 5; // 2^5 = 32 bytes (enough for SENSOR_LOG_ENTRY)

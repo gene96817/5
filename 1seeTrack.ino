@@ -79,6 +79,7 @@ void getLineSensors() {
 
     if (count7s == TriggerSensitivity) {
         setPositionLogTrigger(TriggerDelay);
+        DEBUG_PRINTF("7s trigger detected\r\n");
     }
 
 

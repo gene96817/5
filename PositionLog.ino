@@ -97,6 +97,9 @@ bool setPositionLogTrigger(int delay, bool force) {
     TriggerDelay = delay;    // number of positions to dump after trigger
     TriggerCounter = 0;      // start counting positions until a dump
     portEXIT_CRITICAL(&positionLogMux);
+
+    DEBUG_PRINTF("PositionLog: trigger set (delay=%d)\r\n", delay);
+
     return true;
 }
 
@@ -109,6 +112,9 @@ void cancelPositionLogTrigger() {
     TriggerCounter = 0;
     tailPointer = headPointer;
     portEXIT_CRITICAL(&positionLogMux);
+
+    DEBUG_PRINTF("PositionLog: trigger cancelled\r\n");
+
 }
 
 //****************************************
@@ -355,15 +361,17 @@ void handlePositionLogCore0() {
     // Snapshot trigger values under lock
     portENTER_CRITICAL(&positionLogMux);
     triggerActive = Trigger;
-    counterSnapshot = TriggerCounter;
-    delaySnapshot = TriggerDelay;
+    counterSnapshot = TriggerCounter;   // This is the count down to trigger time.
+    delaySnapshot = TriggerDelay;     // This is the Snapshot value to trigger dump.
     portEXIT_CRITICAL(&positionLogMux);
 
     if (!triggerActive) return;
 
     if (counterSnapshot >= delaySnapshot) {
         // Perform the dump on Core 0
-        int printed = dumpPositionLogBuffer();
+        int printed = dumpPositionLogBuffer();    //printed is count down of entries to print
+
+        DEBUG_PRINTF("PositionLog dumpPositionLogBuffer called\r\n");
 
         // Accumulate the printed count (protected by mutex)
         portENTER_CRITICAL(&positionLogMux);
@@ -372,11 +380,9 @@ void handlePositionLogCore0() {
         portEXIT_CRITICAL(&positionLogMux);
 
         if (printed > 0) {
-            getSerialPort->printf("PositionLog: dumped %d entries (cumulative: %d/%d)\r\n",
-                                  printed, cumulativeTotal, delaySnapshot);
-            DEBUG_PRINTF("PositionLog: dumped %d entries (cumulative: %d/%d)\r\n",)
+            DEBUG_PRINTF("PositionLog: dumped %d entries (cumulative: %d/%d)\r\n",
+                         printed, cumulativeTotal, delaySnapshot);
         } else {
-            getSerialPort->printf("PositionLog: buffer empty, no entries to dump\r\n");
             DEBUG_PRINTF("PositionLog: buffer empty, no entries to dump\r\n");
 
         }
@@ -398,12 +404,12 @@ void handlePositionLogCore0() {
             TriggerCounter = 0;
             portEXIT_CRITICAL(&positionLogMux);
             int remaining = delaySnapshot - cumulativeTotal;
-            getSerialPort->printf("Waiting for %d more entries\r\n", remaining);
+            // getSerialPort->printf("Waiting for %d more entries\r\n", remaining);
             DEBUG_PRINTF("Waiting for %d more entries\r\n", remaining);
         }
     } else {
         // Not yet reached the trigger count threshold
-        getSerialPort->printf("Waiting for %d more entries\r\n", delaySnapshot - counterSnapshot);
+        // getSerialPort->printf("Waiting for %d more entries\r\n", delaySnapshot - counterSnapshot);
         DEBUG_PRINTF("Waiting for %d more entries\r\n", delaySnapshot - counterSnapshot);
     }
 }

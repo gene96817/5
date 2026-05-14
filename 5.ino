@@ -374,8 +374,8 @@ void setup()
 
     // Initialize the USB serial port
     Serial.begin(115200);
-    getSerialPort->println();
-    getSerialPort->printf("%s\r\n", __FILE__);
+    Serial.println();
+    Serial.printf("%s\r\n", __FILE__);
 
     // Display the core number
     log_d("setup() running on core %d\r\n", xPortGetCoreID());
@@ -510,6 +510,8 @@ void setup()
     log_d("setup complete");
     core1Initialized = true;
 
+    Serial.println("Setup complete xxx");  // XXXXXX
+
     //****************************************
     // Start the requested challenge
     //****************************************
@@ -591,7 +593,7 @@ void debugQueuePush(const char* msg) {
 // Print debug messages from queue (called from Core 0)
 void debugQueuePrint() {
     while (debugTail != debugHead) {
-        getSerialPort->println(debugMessages[debugTail].msg);
+        Serial.println(debugMessages[debugTail].msg);
         debugTail = (debugTail + 1) % DEBUG_QUEUE_SIZE;
     }
 }

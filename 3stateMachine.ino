@@ -184,7 +184,8 @@ int processState(int PT1, int PT2) {
 
 // Initialize function (call this in setup())
 void initializeStateMachine(int initialSpeed, int initialDirection) {
-	getSerialPort->println("Running initializeStateMachine \n\r");
+	// getSerialPort->println("Running initializeStateMachine \n\r");
+    DEBUG_PRINTF("Running initializeStateMachine \n\r");
   g_speed = initialSpeed;
   g_direction = initialDirection;
   SetMotor(g_speed, g_direction, "initial Speed and Direction");
