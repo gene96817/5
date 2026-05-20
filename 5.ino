@@ -510,8 +510,6 @@ void setup()
     log_d("setup complete");
     core1Initialized = true;
 
-    Serial.println("Setup complete xxx");  // XXXXXX
-
     //****************************************
     // Start the requested challenge
     //****************************************
@@ -769,10 +767,10 @@ void loopCore0()
     if (DebugMsgFlag) {
         Serial.println((char*)DebugMsg);
         DebugMsgFlag = false; // clear after printing to avoid repeated prints
+    }
 
     // Handle position-log trigger/dump on Core 0 (printing and dump must run here)
     handlePositionLogCore0();
-    }
 
 
     // Update the loop time

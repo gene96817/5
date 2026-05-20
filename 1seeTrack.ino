@@ -28,7 +28,7 @@ bool Latched7 = false;  // Flag to indicate when condition is detected
 int Latched7StateIndex = 0;  // Store stateIndex when Latched7 is set
 bool Latched0 = false;  // Flag to indicate when PT0=0 condition is detected
 int Latched0StateIndex = 0;  // Store stateIndex when Latched0 is set
-int count7s = 0;
+int count7s = 0;             // initialize to 0
 bool turningCW = false;
 bool turningCCW = false;
 
@@ -58,28 +58,35 @@ void getLineSensors() {
      PT1 = PT0;
 
     // Push the positionCounter and PT0 into the circular buffer for logging
+
         glfLogPositionData(positionCounter, PT0);
 
 	// count number of sequential 7s
-    if (PT0 == 7) {
+    if (PT1 == 7) {           // reset count7s everytime position is not 7
        count7s++;
-    } else {count7s = 0;}
+        // DEBUG_PRINTF("210 7s detected %lu count7s=%d\r\n", glfRunTime, count7s);
+    } else {
+        count7s = 0;
+      //  DEBUG_PRINTF("211 Sequential 7s not detected, reset count7s\r\n");
+    }
 
     // detect turningCW, end of 7s clears turning condition
     if (PT1 == 7 && PT2 == 3) {
         turningCW = true;
-        DEBUG_PRINTF("Turning CW detected\r\n");
+       // DEBUG_PRINTF("200 Turning CW %lu\r\n", glfRunTime);
     } else {if (PT1 != 7) turningCW = false;}
 
     // detect turningCCW, end of 7s clears turning condition
     if (PT1 == 7 && PT2 == 6) {
         turningCCW = true;
-        DEBUG_PRINTF("Turning CCW detected\r\n");
+        // DEBUG_PRINTF("201 Turning CCW %lu\r\n", glfRunTime);
     } else {if (PT1 != 7) turningCCW = false;}
 
     if (count7s == TriggerSensitivity) {
-        setPositionLogTrigger(TriggerDelay);
-        DEBUG_PRINTF("7s trigger detected\r\n");
+        if (setPositionLogTrigger(401)) {
+            // DEBUG_PRINTF("011 7s trigger sensitivity %d\r\n", TriggerSensitivity);
+            glfLogPositionData(positionCounter, 9);    // mark 7s trigger event in glfLogPositionData
+        }
     }
 
 

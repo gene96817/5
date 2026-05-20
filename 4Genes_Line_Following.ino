@@ -118,7 +118,7 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object);
 void glfInit(R4A_ROBOT_CHALLENGE* object);
 void glfStart(R4A_ROBOT_CHALLENGE* object);
 void glfStop(R4A_ROBOT_CHALLENGE* object);
-bool haltingcondition(int PT1, int PT2, int PT3, int PT4, int PT5, int PT6);
+bool haltingcondition();
 void menuGlfStart(const struct _R4A_MENU_ENTRY* menuEntry, const char* command, Print* display);
 //****************************************
 // Constants
@@ -165,14 +165,13 @@ void glfChallenge(R4A_ROBOT_CHALLENGE* object)
     seeTrack();
 
     // Check for halting condition
-    if (haltingcondition(PT1, PT2, PT3, PT4, PT5, PT6)) {
+    if (haltingcondition()) {
         if (g_trace) {
-            DEBUG_PRINTF("***** Halting condition met: PT1: %d, PT2: %d, PT3: %d PT4: %d, PT5: %d, PT6: %d.\r\n",
-                PT1, PT2, PT3, PT4, PT5, PT6);
+            DEBUG_PRINTF("***** Halting condition met %lu\r\n", glfRunTime);
         }
-
-        r4aRobotStop(&robot, millis());
-        return;
+        // DEBUG_PRINTF("601 Calling r4aRobotStop %lu\r\n", glfRunTime);
+        // r4aRobotStop(&robot, millis());
+        // return;
     }
 
     // Execute action (which internally calls processState for latching)

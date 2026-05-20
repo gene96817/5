@@ -9,6 +9,7 @@
 
 extern volatile int positionCounter;
 extern uint32_t glfRunTime;
+extern portMUX_TYPE positionLogMux;
 
 // Position log API
 void glfPositionLogInit();

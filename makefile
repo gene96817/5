@@ -61,15 +61,15 @@ ifeq ($(UNAME_S),Darwin)
 #---------
 OS_NAME=Mac OS
 
-USER_DIRECTORY_PATH=($HOME)/
+USER_DIRECTORY_PATH=$(HOME)/
 EXAMPLE_PATH=../
 
 ARDUINO_PATH=$(USER_DIRECTORY_PATH)Documents/Arduino/
-ARDUINO_LIBRARY_PATH=$(ARDUINO_PATH)libraries/
+ARDUINO_LIBRARY_PATH=$(EXAMPLE_PATH)../../
 BUILD_PATH=build/
 BIN_PATH=$(BUILD_PATH)esp32.esp32.$(ESP32_CHIP)/
 BOOT_LOADER_PATH=$(ARDUINO_LIBRARY_PATH)R4A_ESP32/binaries/
-HOME_BOARD_PATH=$(USER_DIRECTORY_PATH)AppData/Local/Arduino15/packages/esp32/
+HOME_BOARD_PATH=$(USER_DIRECTORY_PATH)Library/Arduino15/packages/esp32/
 ESP_IDF_PATH=$(HOME_BOARD_PATH)tools/esp32-arduino-libs/$(IDF_VERSION)/
 ESPTOOL_PATH=$(HOME_BOARD_PATH)tools/esptool_py/$(ESPTOOL_VERSION)/
 
@@ -175,6 +175,7 @@ $(BIN_FILE):	$(SKETCH).ino   *.ino   *.h   makefile
 		$<  \
 		--build-property build.partitions=$(PARTITION_FILE_NAME)  \
 		--build-property upload.maximum_size=3145728  \
+		--libraries $(ARDUINO_LIBRARY_PATH) \
 		--export-binaries
 
 ##########
