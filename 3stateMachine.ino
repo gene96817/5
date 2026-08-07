@@ -89,7 +89,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
   { 6, 160, "Missed right turn" },               // PT1=3
   { 6, -105, "Recenter with left drift" },       // PT1=4
   { 6, 0, "Can't decide" },         // PT1=5
-  { 6, - 160, "Sharp left turn" },                 // PT1=6
+  { 6, -160, "Sharp left turn" },                 // PT1=6
   { 6, 0, "Halting condition?" },                 // PT1=7
 
   // PT2=6: Special halt detection states. PT1=0..6 are false detections, PT1=7 is the actual stop.
