@@ -44,7 +44,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
 
   // PT2=1: Actions for PT1=0 to PT1=7
   { 6, 100, "Lost track, drift right" },          // PT1=0
-  { 6, 40, "Recenter, too far left" },          // PT1=1
+  { 6, 140, "Recenter, too far left" },          // PT1=1
   { 6,  0, "Steady, stay centered" },            // PT1=2
   { 6, 160, "Missed right turn" },                // PT1=3
   { 6, -105, "Recenter with left drift" },        // PT1=4
@@ -54,7 +54,7 @@ static const StateAction g_stateTable[NUM_STATES] = {
 
   // PT2=2: Actions for PT1=0 to PT1=7
   { 6, 0, "Lost track, watch of the line" },      // PT1=0
-  { 6, 40, "Recenter forward motion" },           // PT1=1
+  { 6, 140, "Recenter forward motion" },           // PT1=1
   { 6, 0, "Now centered"  },                      // PT1=2
   { 6, 160, "Missed right turn" },                // PT1=3
   { 6, -105, "Recenter with left drift" },        // PT1=4
