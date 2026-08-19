@@ -13,7 +13,7 @@ extern portMUX_TYPE positionLogMux;
 
 // Position log API
 void glfPositionLogInit();
-bool setPositionLogTrigger(int delay, bool force = false);
+bool setPositionLogTrigger(int delay);
 void cancelPositionLogTrigger();
 // Print up to TriggerDelay entries (used by Core 0). Returns the number printed.
 int dumpPositionLogBuffer();
@@ -33,8 +33,6 @@ extern volatile bool DebugMsgFlag;
 extern volatile char DebugMsg[100];
 // External serial port pointer (declared in 5.ino)
 extern Print * getSerialPort;
-// Force trigger helper: overwrites any existing trigger
-bool forcePositionLogTrigger(int delay);
 
 #endif // POSITIONLOG_H
 

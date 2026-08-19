@@ -69,7 +69,7 @@ void glfPositionLogInit() {
 //****************************************
 // Set trigger for delayed dump
 //****************************************
-bool setPositionLogTrigger(int delay, bool force) {
+bool setPositionLogTrigger(int delay) {
     bool triggerAlreadySet = false;
     int currentRequestedCount = 0;
     int currentRemaining = 0;
@@ -92,17 +92,8 @@ bool setPositionLogTrigger(int delay, bool force) {
     }
     portEXIT_CRITICAL(&positionLogMux);
 
-    DEBUG_PRINTF("300 setPositionLogTrigger %lu trigger=%d original=%d remaining=%d requested=%d force=%d available=%d\r\n",
-                 glfRunTime, triggerAlreadySet, currentRequestedCount, currentRemaining, delay, force, available);
-
-    // If a trigger is already active, ignore repeated requests unless 'force' is true.
-    if (triggerAlreadySet && !force) {
-        // Defer printing to Core 0: set DebugMsg and flag for printing there
-        snprintf((char*)DebugMsg, sizeof(DebugMsg), "306 trigger already set (original=%d, remaining=%d) ignoring new request=%d\r\n",
-                  currentRequestedCount, currentRemaining, delay);
-        DebugMsgFlag = true;
-        return false;
-    }
+    DEBUG_PRINTF("300 setPositionLogTrigger %lu trigger=%d original=%d remaining=%d requested=%d available=%d\r\n",
+                 glfRunTime, triggerAlreadySet, currentRequestedCount, currentRemaining, delay, available);
 
     // Clamp delay to valid range
     if (delay < 0)
@@ -113,13 +104,15 @@ bool setPositionLogTrigger(int delay, bool force) {
 
     portENTER_CRITICAL(&positionLogMux);
     Trigger = true;
+    TriggerDelay = delay;
+    TriggerRequestedCount = delay;
     // Requirement: begin printing from the last 200 logged positions
     
     // Set tailPointer to the start of the last 200 entries
     if (available > 200) {
         tailPointer = (headPointer - 200 + LogSize) % LogSize;
     }
-    // If available <= 200, tailPointer stays where it is (oldest entry)
+    // If available <= 200, tailPointer stays where it is `
 
     TriggerCounter = 0;                  // start counting positions until a dump
     TriggerPrintedTotal = 0;             // Reset printed total for the new dump
@@ -385,10 +378,6 @@ void testPositionLogRoutine(int entries) {
 
 }
 
-// Force trigger helper: overwrites any existing trigger
-bool forcePositionLogTrigger(int delay) {
-    return setPositionLogTrigger(delay, true);
-}
 
 // This function is intended to be called from Core 0 (for example from
 // loopCore0()). It checks the trigger state and performs the actual
@@ -416,20 +405,31 @@ void handlePositionLogCore0() {
                      to_print, cumulativeTotal);
     }
 
-    // Check if robot is halted. If halted, and we have printed everything we could, stop.
-    // The requirement says "keep printing until the code is halted".
-    // We assume haltingcondition() returning true in Core 1 eventually leads to robot stopping.
+    // Check if we have captured and printed enough entries after the trigger
+    portENTER_CRITICAL(&positionLogMux);
+    bool captureComplete = (TriggerCounter >= TriggerRequestedCount);
+    portEXIT_CRITICAL(&positionLogMux);
+
+    // If we have captured enough and the buffer is empty (to_print == 0 means dumpPositionLogBuffer found nothing more),
+    // or if the robot is halted, then reset.
     extern R4A_ROBOT robot;
-    if (!r4aRobotIsRunning(&robot) && to_print == 0) {
-        // We've printed all entries and the robot is not running; clear trigger
+    if ((captureComplete || !r4aRobotIsRunning(&robot)) && to_print == 0) {
+        int finalRequestedCount = 0;
+        // We've printed all entries and either capture is complete or the robot is not running; clear trigger
         portENTER_CRITICAL(&positionLogMux);
+        finalRequestedCount = TriggerRequestedCount;
         Trigger = false;
         TriggerCounter = 0;
         TriggerPrintedTotal = 0;
         TriggerDelay = 0;
         TriggerRequestedCount = 0;
         portEXIT_CRITICAL(&positionLogMux);
-        Serial.printf("500 Dump complete and robot halted\r\n");
+        
+        if (captureComplete) {
+            DEBUG_PRINTF("501 Dump complete after delay %d\r\n", finalRequestedCount);
+        } else {
+            DEBUG_PRINTF("500 Dump complete and robot halted\r\n");
+        }
     }
 }
 

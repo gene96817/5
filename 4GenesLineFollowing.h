@@ -39,12 +39,8 @@ void sensorLogPrintBlock(size_t blockLength);
 void glfPositionLogInit();
 // Print up to TriggerDelay entries (used by Core 0). Returns number printed.
 int dumpPositionLogBuffer();
-// Set the trigger for delayed dump. If 'force' is true an existing active
-// trigger will be overwritten. Returns true on success, false if a trigger
-// was already active and 'force' was false.
-// Note: the default value for the 'force' parameter is declared in PositionLog.h
-// (bool setPositionLogTrigger(int delay, bool force = false));
-bool setPositionLogTrigger(int delay, bool force);
+// Set the trigger for delayed dump.
+bool setPositionLogTrigger(int delay);
 void cancelPositionLogTrigger();
 int processState(int PT1, int PT2);
 void executeAction();
