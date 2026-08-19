@@ -38,6 +38,7 @@ portMUX_TYPE positionLogMux = portMUX_INITIALIZER_UNLOCKED;
 // Set TriggerDelay to wait for robot to pass the problem spot for N readings and then dump the buffer
 //****************************************
 volatile bool Trigger = false;      // Trigger is set in 1seeTrack.ino
+volatile bool HaltingTrigger = false; // Set when halting condition is reached
 int TriggerSensitivity = 5;        // number of sequential 7s to trigger
 volatile int TriggerDelay = 0;  // Total entries to print (history + post-trigger)
 volatile int TriggerRequestedCount = 0;  // Original number of post-trigger entries requested
@@ -57,6 +58,7 @@ void glfPositionLogInit() {
     PositionLog[0].entryCount = 0;
     PositionLog[0].position = 0;
     Trigger = false;
+    HaltingTrigger = false;
     TriggerDelay = 0;
     TriggerRequestedCount = 0;
     TriggerCounter = 0;
@@ -73,15 +75,16 @@ bool setPositionLogTrigger(int delay) {
     bool triggerAlreadySet = false;
     int currentRequestedCount = 0;
     int currentRemaining = 0;
-
-    // Snapshot available entries under the lock to avoid races with logging
     int available = 0;
+
+    bool triggerSetOrExtended = false;
+
+    // Snapshot state under the lock
     portENTER_CRITICAL(&positionLogMux);
-    triggerAlreadySet = Trigger;
-    currentRequestedCount = TriggerRequestedCount;  // Original count that was requested
-    currentRemaining = TriggerDelay;  // How many still need to be printed
+    triggerAlreadySet = Trigger || HaltingTrigger;
+    currentRequestedCount = TriggerRequestedCount;
+    currentRemaining = (TriggerRequestedCount > TriggerCounter) ? (TriggerRequestedCount - TriggerCounter) : 0;
     
-    // Calculate available entries for history dump
     if (bufferFull) {
         available = LogSize;
     } else {
@@ -92,35 +95,45 @@ bool setPositionLogTrigger(int delay) {
     }
     portEXIT_CRITICAL(&positionLogMux);
 
-    DEBUG_PRINTF("300 setPositionLogTrigger %lu trigger=%d original=%d remaining=%d requested=%d available=%d\r\n",
+    // Clamp delay to valid range
+    if (delay < 0) delay = 0;
+    if (delay > 10000) delay = 10000;
+
+    DEBUG_PRINTF("300 setPositionLogTrigger %lu trigger=%d requested=%d remaining=%d new_delay=%d available=%d\r\n",
                  glfRunTime, triggerAlreadySet, currentRequestedCount, currentRemaining, delay, available);
 
-    // Clamp delay to valid range
-    if (delay < 0)
-        delay = 0;
-    // Allow delay to be larger than LogSize to capture long post-trigger sequences
-    if (delay > 10000)
-        delay = 10000;
-
     portENTER_CRITICAL(&positionLogMux);
-    Trigger = true;
-    TriggerDelay = delay;
-    TriggerRequestedCount = delay;
-    // Requirement: begin printing from the last 200 logged positions
     
-    // Set tailPointer to the start of the last 200 entries
-    if (available > 200) {
-        tailPointer = (headPointer - 200 + LogSize) % LogSize;
-    }
-    // If available <= 200, tailPointer stays where it is `
+    if (triggerAlreadySet) {
+        // Extend the existing dump if the new delay covers more future entries than remaining
+        if (delay > currentRemaining) {
+            TriggerRequestedCount = TriggerCounter + delay;
+            TriggerDelay = delay; // TriggerDelay is used as "total to print" in some places, but let's keep it consistent
+            DEBUG_PRINTF("302 Trigger extended: new RequestedCount=%d\r\n", TriggerRequestedCount);
+            triggerSetOrExtended = true;
+        }
+        Trigger = true; // Ensure Trigger is true even if it was HaltingTrigger extending
+    } else {
+        // Initial trigger
+        Trigger = true;
+        TriggerDelay = delay;
+        TriggerRequestedCount = delay;
+        TriggerCounter = 0;
+        TriggerPrintedTotal = 0;
+        triggerSetOrExtended = true;
 
-    TriggerCounter = 0;                  // start counting positions until a dump
-    TriggerPrintedTotal = 0;             // Reset printed total for the new dump
+        // Requirement: begin printing from the last 200 logged positions
+        if (available > 200) {
+            tailPointer = (headPointer - 200 + LogSize) % LogSize;
+        }
+        // If available <= 200, tailPointer stays where it is
+        
+        DEBUG_PRINTF("301 trigger set %lu (history capped to 200)\r\n", glfRunTime);
+    }
+    
     portEXIT_CRITICAL(&positionLogMux);
 
-    DEBUG_PRINTF("301 trigger set %lu (history capped to 200)\r\n", glfRunTime);
-
-    return true;
+    return triggerSetOrExtended;
 }
 
 //****************************************
@@ -129,6 +142,7 @@ bool setPositionLogTrigger(int delay) {
 void cancelPositionLogTrigger() {
     portENTER_CRITICAL(&positionLogMux);
     Trigger = false;                     // Turn trigger off
+    HaltingTrigger = false;
     TriggerDelay = 0;
     TriggerRequestedCount = 0;
     TriggerCounter = 0;                  // counter is reset, nothing to print
@@ -315,6 +329,7 @@ void glfLogPositionData(uint32_t positionCounter, uint8_t PT0) {
     // Check if buffer became full
     if (headPointer == tailPointer && !bufferFull) {
         bufferFull = true;
+        DEBUG_PRINTF("800 Buffer rollover %d\r\n", PT0);
     }
 
     // Validate pointer updates
@@ -348,8 +363,11 @@ void glfLogPositionData(uint32_t positionCounter, uint8_t PT0) {
     // on Core 1 and moves slow printing operations to Core 0.
     // Use a brief critical section to atomically check and update trigger state
     portENTER_CRITICAL(&positionLogMux);
-    if (Trigger) {                             // this counts positions after trigger
+    if (Trigger || HaltingTrigger) {                             // this counts positions after trigger
         TriggerCounter = TriggerCounter + 1;
+        
+        // If we just set a new trigger (PT0=9 marker, now handled by caller or removed),
+        // we could mark it here if we wanted, but we rely on glfLogPositionData being called with PT0=9 if desired.
     }
     portEXIT_CRITICAL(&positionLogMux);
 }
@@ -387,7 +405,7 @@ void handlePositionLogCore0() {
     
     // Check if trigger is active
     portENTER_CRITICAL(&positionLogMux);
-    triggerActive = Trigger;
+    triggerActive = Trigger || HaltingTrigger;
     portEXIT_CRITICAL(&positionLogMux);
 
     if (!triggerActive) return;
@@ -398,11 +416,7 @@ void handlePositionLogCore0() {
     if (to_print > 0) {
         portENTER_CRITICAL(&positionLogMux);
         TriggerPrintedTotal += to_print;
-        int cumulativeTotal = TriggerPrintedTotal;
         portEXIT_CRITICAL(&positionLogMux);
-        
-        DEBUG_PRINTF("006 PositionLog: printed %d entries (cumulative: %d)\r\n",
-                     to_print, cumulativeTotal);
     }
 
     // Check if we have captured and printed enough entries after the trigger
@@ -419,6 +433,7 @@ void handlePositionLogCore0() {
         portENTER_CRITICAL(&positionLogMux);
         finalRequestedCount = TriggerRequestedCount;
         Trigger = false;
+        HaltingTrigger = false;
         TriggerCounter = 0;
         TriggerPrintedTotal = 0;
         TriggerDelay = 0;

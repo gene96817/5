@@ -25,6 +25,7 @@ void testPositionLogRoutine(int entries);
 extern volatile int headPointer;
 extern volatile int tailPointer;
 extern volatile bool Trigger;
+extern volatile bool HaltingTrigger;
 extern volatile int TriggerDelay;
 extern volatile int TriggerCounter;
 extern volatile int TriggerPrintedTotal;  // Cumulative count of entries printed across multiple dump calls

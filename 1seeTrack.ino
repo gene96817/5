@@ -82,10 +82,13 @@ void getLineSensors() {
         // DEBUG_PRINTF("201 Turning CCW %lu\r\n", glfRunTime);
     } else {if (PT1 != 7) turningCCW = false;}
 
-    if (count7s == TriggerSensitivity) {
-        if (setPositionLogTrigger(401)) {
-            // DEBUG_PRINTF("011 7s trigger sensitivity %d\r\n", TriggerSensitivity);
-            glfLogPositionData(positionCounter, 9);    // mark 7s trigger event in glfLogPositionData
+    if (count7s >= TriggerSensitivity) {
+        if (!HaltingTrigger) {
+            // Attempt to set or extend trigger; log 9 only if successful (newly set or extended)
+            if (setPositionLogTrigger(401)) {
+                // DEBUG_PRINTF("011 7s trigger sensitivity %d\r\n", TriggerSensitivity);
+                glfLogPositionData(positionCounter, 9);    // mark 7s trigger event in glfLogPositionData
+            }
         }
     }
 
